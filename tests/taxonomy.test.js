@@ -158,6 +158,45 @@ describe.each([
       await request(app).delete(`${path}/${entry.body.data.id}`).set(auth(admin.token)).expect(200);
     });
 
+    test('the rock count leaves out deactivated rocks, which still stop the entry from being deleted', async () => {
+      const entry = await request(app).post(path).set(auth(admin.token)).send({ name: `counted ${suffix}` }).expect(201);
+      const id = entry.body.data.id;
+      const addRock = (name) => request(app)
+        .post('/rock')
+        .set(auth(admin.token))
+        .send({
+          name: `${name} ${suffix}`,
+          description: 'Muestra de prueba',
+          imgUrl: 'https://example.com/rock.jpg',
+          categoryId: field === 'category_id' ? id : 1,
+          typeId: field === 'type_id' ? id : 1
+        })
+        .expect(201);
+
+      const visible = await addRock('Roca visible');
+      const hidden = await addRock('Roca oculta');
+      await request(app).patch(`/rock/${hidden.body.rock.id}`).set(auth(admin.token)).send({ is_active: false }).expect(200);
+
+      const listed = await request(app).get(path).expect(200);
+      const single = await request(app).get(`${path}/${id}`).expect(200);
+      const rocks = await request(app).get(`${path}/${id}/rocks`).expect(200);
+      const updated = await request(app).patch(`${path}/${id}`).set(auth(admin.token)).send({ description: 'Con una roca oculta' }).expect(200);
+
+      expect(listed.body.data.find((item) => item.id === id).rock_count).toBe(1);
+      expect(single.body.data.rock_count).toBe(1);
+      expect(rocks.body.data[label.toLowerCase()].rock_count).toBe(1);
+      expect(updated.body.data.rock_count).toBe(1);
+      expect(rocks.body.data.rocks.map((rock) => rock.id)).toEqual([visible.body.rock.id]);
+
+      // The hidden rock still points at the entry, so the entry cannot disappear under it.
+      const blocked = await request(app).delete(`${path}/${id}`).set(auth(admin.token)).expect(400);
+      expect(blocked.body.details.rock_count).toBe(2);
+
+      await request(app).delete(`/rock/${visible.body.rock.id}`).set(auth(admin.token)).expect(200);
+      await request(app).delete(`/rock/${hidden.body.rock.id}`).set(auth(admin.token)).expect(200);
+      await request(app).delete(`${path}/${id}`).set(auth(admin.token)).expect(200);
+    });
+
     test('a deleted name can be created again: the old entry is restored, never duplicated', async () => {
       const name = `comeback ${suffix}`;
       const first = await request(app).post(path).set(auth(admin.token)).send({ name, description: 'v1' }).expect(201);

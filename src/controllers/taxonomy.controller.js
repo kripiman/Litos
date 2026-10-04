@@ -29,14 +29,19 @@ const parseId = (value, label) => {
 const buildTaxonomyController = ({ Model, label, foreignKey }) => {
   const notFound = (id) => new AppError(404, `${label} with ID '${id}' not found`, ERROR_CODES.NOT_FOUND);
 
+  // The counts shown to clients only include the rocks that are part of the catalog:
+  // a deactivated rock is hidden everywhere else, so it must not show up in a number.
   const rockCounts = async () => {
     const rows = await Specimen.findAll({
       attributes: [foreignKey, [fn('COUNT', col('id')), 'rock_count']],
+      where: { is_active: true },
       group: [foreignKey],
       raw: true
     });
     return new Map(rows.map((row) => [row[foreignKey], Number(row.rock_count)]));
   };
+
+  const countRocks = (id, transaction) => Specimen.count({ where: { [foreignKey]: id, is_active: true }, transaction });
 
   const present = (item, rockCount) => ({
     id: item.id,
@@ -75,7 +80,7 @@ const buildTaxonomyController = ({ Model, label, foreignKey }) => {
         throw notFound(id);
       }
 
-      const rockCount = await Specimen.count({ where: { [foreignKey]: id } });
+      const rockCount = await countRocks(id);
       return successResponse(res, present(item, rockCount), `${label} retrieved successfully`);
     } catch (error) {
       next(error);
@@ -93,7 +98,7 @@ const buildTaxonomyController = ({ Model, label, foreignKey }) => {
       const window = toPageWindow(req.validatedQuery);
       const [{ total, rows }, rockCount] = await Promise.all([
         CatalogService.list({ [foreignKey]: id }, window),
-        Specimen.count({ where: { [foreignKey]: id } })
+        countRocks(id)
       ]);
 
       return successResponse(res, {
@@ -170,8 +175,7 @@ const buildTaxonomyController = ({ Model, label, foreignKey }) => {
           ...(description !== undefined && { description })
         }, { transaction });
 
-        const count = await Specimen.count({ where: { [foreignKey]: id }, transaction });
-        return { item: current, rockCount: count };
+        return { item: current, rockCount: await countRocks(id, transaction) };
       });
 
       return successResponse(res, present(item, rockCount), `${label} updated successfully`);
@@ -191,7 +195,8 @@ const buildTaxonomyController = ({ Model, label, foreignKey }) => {
         }
 
         // Entries are soft-deleted, so the database foreign key never fires: the
-        // rule has to be enforced here.
+        // rule has to be enforced here. Deactivated rocks keep their reference too, so
+        // they count even though the listings hide them.
         const linkedRocks = await Specimen.count({ where: { [foreignKey]: id }, transaction });
         if (linkedRocks > 0) {
           throw new AppError(
