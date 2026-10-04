@@ -54,7 +54,7 @@ class PipelineService {
 
     // 3-5. Identification: external providers, heuristic fallback, adjudication
     const catalog = await Specimen.findAll({ where: { is_active: true } });
-    const identification = await PipelineService.identify({ filePath, mimeType, features, catalog });
+    const identification = await PipelineService.identify({ userId, filePath, mimeType, features, catalog });
 
     // 6. Persistence
     const analysisId = uuidv4();
@@ -85,12 +85,12 @@ class PipelineService {
    * the local Python service, the heuristic ranking) and the assisted adjudicator may
    * refine an ambiguous answer. Touches no table: nothing is stored here.
    */
-  static async identify({ filePath, mimeType, features, catalog }) {
+  static async identify({ userId, filePath, mimeType, features, catalog }) {
     const knownIds = new Set(catalog.map((specimen) => specimen.id));
     const providerAttempts = [];
 
     // External recognition providers
-    let mlResult = await GeoDexService.identify({ filePath, mimeType, catalog });
+    let mlResult = await GeoDexService.identify({ userId, filePath, mimeType, catalog });
     let providerUsed = PROVIDERS.GEODEX;
     if (GeoDexService.isEnabled()) {
       providerAttempts.push({

@@ -20,6 +20,8 @@ const DEFAULT_PAUSE_MS = 15 * 60 * 1000;
 const MAX_PAUSE_MS = 24 * 60 * 60 * 1000;
 
 // Successful answers are remembered, so sending the same photo again costs no query.
+// They are kept per user: sharing them would tell a user that somebody else sent the
+// same photo and hand over the answer that person got.
 const ANSWER_CACHE_SIZE = 100;
 
 let pausedUntil = 0;
@@ -76,8 +78,10 @@ const toCandidate = (specimen) => ({
   category: specimen.category
 });
 
-const requestKey = (image, candidates) => crypto
+const requestKey = (userId, image, candidates) => crypto
   .createHash('sha256')
+  .update(String(userId))
+  .update('\0')
   .update(image)
   .update(JSON.stringify(candidates))
   .digest('hex');
@@ -199,14 +203,17 @@ class GeoDexService {
    * Asks the GeoDex identification API to recognise a photo.
    * It never throws: when the service is disabled, paused, slow, over quota or returns
    * nothing usable, the result is `available: false` and the caller falls back to
-   * the next provider. A photo sent before is answered from memory (`cached: true`).
+   * the next provider. A photo the same user sent before is answered from memory
+   * (`cached: true`).
    *
    * @param {object} input
+   * @param {string} [input.userId] Who sent the photo. Answers are remembered per user;
+   *   without one nothing is remembered.
    * @param {string} input.filePath Stored image.
    * @param {string} [input.mimeType]
    * @param {Array} input.catalog Active specimens of the local catalog.
    */
-  static async identify({ filePath, mimeType, catalog = [] }) {
+  static async identify({ userId, filePath, mimeType, catalog = [] }) {
     if (!GeoDexService.isEnabled()) {
       return { available: false, reason: 'GeoDex provider is not enabled', predictions: [] };
     }
@@ -236,8 +243,8 @@ class GeoDexService {
       }
 
       const candidates = catalog.map(toCandidate);
-      const key = requestKey(image, candidates);
-      const remembered = recallAnswer(key);
+      const key = userId ? requestKey(userId, image, candidates) : null;
+      const remembered = key && recallAnswer(key);
       if (remembered) {
         return { ...remembered, cached: true };
       }
@@ -274,7 +281,9 @@ class GeoDexService {
       }
 
       const answer = { available: true, provider: PROVIDERS.GEODEX, predictions, raw: body };
-      rememberAnswer(key, answer);
+      if (key) {
+        rememberAnswer(key, answer);
+      }
       return answer;
     } catch (error) {
       return fail(error.name === 'AbortError' ? `GeoDex timeout after ${env.GEODEX_TIMEOUT_MS} ms` : `GeoDex unavailable: ${error.message}`);

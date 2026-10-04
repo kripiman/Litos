@@ -134,7 +134,7 @@ describe('GeoDex client', () => {
     Object.assign(env, overrides);
   };
 
-  const identify = (file = makeImage(600), extra = {}) => GeoDexService.identify({ filePath: file, catalog, ...extra });
+  const identify = (file = makeImage(600), extra = {}) => GeoDexService.identify({ userId: 'user-a', filePath: file, catalog, ...extra });
 
   beforeEach(() => {
     GeoDexService.reset();
@@ -417,6 +417,32 @@ describe('GeoDex client', () => {
       expect((await identify(file)).cached).toBeUndefined();
       expect(fetchMock).toHaveBeenCalledTimes(2);
     });
+
+    test('is never shared with another user: each one asks for their own answer', async () => {
+      fetchMock.mockResolvedValue(reply(realAnswer));
+      const file = makeImage(900);
+
+      const owner = await identify(file, { userId: 'owner' });
+      const stranger = await identify(file, { userId: 'stranger' });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(owner.cached).toBeUndefined();
+      expect(stranger.cached).toBeUndefined();
+
+      // Each answer stays with the user it was given to.
+      expect((await identify(file, { userId: 'owner' })).cached).toBe(true);
+      expect((await identify(file, { userId: 'stranger' })).cached).toBe(true);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    test('is not remembered when nobody is named as the sender', async () => {
+      fetchMock.mockResolvedValue(reply(realAnswer));
+      const file = makeImage(900);
+
+      await identify(file, { userId: undefined });
+      expect((await identify(file, { userId: undefined })).cached).toBeUndefined();
+      expect((await identify(file)).cached).toBeUndefined(); // nor was it stored for a named user
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
   });
 });
 
@@ -488,6 +514,34 @@ describe('GeoDex inside the recognition pipeline', () => {
     const attempts = async (response) => (await Analysis.findByPk(response.body.data.analysis_id)).raw_ai_response.provider_attempts;
     expect(await attempts(first)).toEqual([{ provider: 'geodex', available: true, reason: null }]);
     expect(await attempts(second)).toEqual([{ provider: 'geodex', available: true, reason: null, cached: true }]);
+  });
+
+  test('the same photo from another user is asked again, and nothing of the first user reaches the second', async () => {
+    const other = await registerUser(app);
+    fetchMock.mockResolvedValue(reply(realAnswer));
+    const photo = makeImage(512);
+
+    await recognize(app, user.token, photo).expect(200);
+    const theirs = await recognize(app, other.token, photo).expect(200);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const stored = await Analysis.findByPk(theirs.body.data.analysis_id);
+    expect(stored.raw_ai_response.provider_attempts).toEqual([{ provider: 'geodex', available: true, reason: null }]);
+
+    const detail = await request(app).get(`/analysis/${theirs.body.data.analysis_id}`).set(auth(other.token)).expect(200);
+    expect(JSON.stringify(detail.body)).not.toContain('cached');
+  });
+
+  test('the detail of a recognition does not carry the answer of the provider', async () => {
+    fetchMock.mockResolvedValueOnce(reply(realAnswer));
+    const res = await recognize(app, user.token, 'quartz').expect(200);
+
+    const detail = await request(app).get(`/analysis/${res.body.data.analysis_id}`).set(auth(user.token)).expect(200);
+
+    expect(detail.body.data.raw_ai_response).toBeUndefined();
+    expect(JSON.stringify(detail.body)).not.toContain(realAnswer.request_id);
+    expect(detail.body.data.candidates.length).toBeGreaterThan(0);
+    expect((await Analysis.findByPk(res.body.data.analysis_id)).raw_ai_response.ml_result.raw.request_id).toBe(realAnswer.request_id);
   });
 
   test('when GeoDex fails the heuristic provider still completes the recognition, and the reason is kept', async () => {

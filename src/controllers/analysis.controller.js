@@ -77,7 +77,10 @@ const listMyAnalyses = async (req, res, next) => {
 const getAnalysisById = async (req, res, next) => {
   try {
     const { id } = req.params;
+    // The answer of the recognition providers is kept for the record but is not part of
+    // the response, like in the history.
     const analysis = await Analysis.findByPk(id, {
+      attributes: { exclude: ['raw_ai_response'] },
       include: [
         {
           model: AnalysisCandidate,
