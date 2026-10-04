@@ -96,12 +96,12 @@ Todas se leen en [`src/config/env.js`](src/config/env.js). La plantilla completa
 | Variable | Descripción | Valor por defecto |
 |---|---|---|
 | `PORT` | Puerto HTTP | `8080` |
-| `NODE_ENV` | `development`, `production` o `test` | `development` |
+| `NODE_ENV` | `development`, `production` o `test`. Solo con `production` el servidor se niega a arrancar con el `JWT_SECRET` o la `ADMIN_PASSWORD` de la plantilla `.env.example`. | `development` |
 | `DATABASE_STORAGE` | Archivo SQLite | `./rock.sqlite` |
 | `LOG_SQL` | Imprime las sentencias SQL (por defecto solo en `development`) | `true` en desarrollo |
 | `JWT_SECRET` | Clave de firma de los tokens. **Obligatoria en producción** (mínimo 32 caracteres). Si falta en otros entornos se usa una clave aleatoria por proceso y los tokens dejan de valer al reiniciar. | *(ninguno)* |
 | `JWT_EXPIRES_IN` | Vigencia de los tokens de usuarios registrados (`30d`, `12h` o un número de segundos) | `30d` |
-| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Credenciales del administrador inicial (la contraseña requiere 8+ caracteres). Si están vacías no se crea ningún administrador. | *(vacío)* |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Credenciales del administrador inicial (la contraseña requiere 8+ caracteres). Si están vacías no se crea ningún administrador. Solo se usan mientras la plataforma no haya tenido ninguno: cambiarlas más adelante no agrega otro administrador. | *(vacío)* |
 | `ADMIN_NAME` | Nombre visible del administrador inicial | `Administrator` |
 | `GEODEX_API_URL` | URL base de la API GeoDex | `https://geodex-ml-api-76365064073.southamerica-west1.run.app` |
 | `GEODEX_API_KEY` | API key de GeoDex. Sin ella se usa el clasificador heurístico. | *(vacío)* |
@@ -114,7 +114,9 @@ Todas se leen en [`src/config/env.js`](src/config/env.js). La plantilla completa
 | `BCRYPT_ROUNDS` | Costo del hash de contraseñas | `10` (`4` en pruebas) |
 | `LOGIN_MAX_ATTEMPTS` | Intentos de login fallidos permitidos por dirección IP y correo antes de bloquearlos | `3` |
 | `LOGIN_LOCK_MINUTES` | Minutos que dura ese bloqueo | `15` |
-| `TRUST_PROXY` | Cantidad de proxies inversos delante del servidor (`1` si hay uno), `true`, `false` o un valor de Express (`loopback`, una subred). Determina de dónde sale la dirección IP del cliente. | `false` |
+| `DUPLICATE_MAX_ATTEMPTS` | Respuestas `409` por un correo, nombre de usuario o teléfono ya usado que puede acumular una dirección IP en el registro y la edición del perfil antes de bloquearla | `10` |
+| `DUPLICATE_LOCK_MINUTES` | Minutos que dura ese bloqueo | `15` |
+| `TRUST_PROXY` | Cantidad de proxies inversos delante del servidor (`1` si hay uno), `true`, `false` o un valor de Express (`loopback`, una subred). Determina de dónde sale la dirección IP del cliente. Prefiera el número de proxies: `true` confía en toda la cadena de `X-Forwarded-For` y, si el proxy agrega la dirección en lugar de reemplazarla, el cliente puede elegir la suya y esquivar los límites por IP. | `false` |
 
 ---
 
@@ -136,7 +138,7 @@ El esquema está definido en los modelos de [`src/models`](src/models) y en las 
 Se cargan desde [`src/database/seeders.js`](src/database/seeders.js) y son idempotentes: pueden ejecutarse varias veces y nunca sobrescriben lo que un administrador haya editado.
 
 * **Roles**: `guest`, `user`, `admin`.
-* **Usuario administrador**: creado con `ADMIN_EMAIL` y `ADMIN_PASSWORD` (contraseña almacenada con hash bcrypt). No existen credenciales por defecto.
+* **Usuario administrador**: creado con `ADMIN_EMAIL` y `ADMIN_PASSWORD` (contraseña almacenada con hash bcrypt) solo si la plataforma nunca tuvo un administrador; los demás se nombran con `PATCH /admin/users/:id/role`. Una cuenta de administrador cerrada o degradada no se vuelve a crear en el siguiente arranque. No existen credenciales por defecto.
 * **Categorías**: `mineral`, `igneous_rock`, `sedimentary_rock`, `metamorphic_rock`.
 * **Tipos**: `silicato`, `oxido`, `sulfuro`, `carbonato`.
 * **Catálogo**: 12 especímenes, cada uno asociado a una categoría y un tipo.
@@ -160,7 +162,7 @@ o reconstruya la base desde cero con `npm run db:reset` (elimina los datos). Las
 
 ```bash
 npm run dev      # desarrollo, con recarga automática (nodemon)
-npm start        # producción
+npm start        # arranque normal; en producción defina NODE_ENV=production (en .env o en el entorno)
 npm test         # suite de pruebas
 ```
 
@@ -174,6 +176,11 @@ npm test         # suite de pruebas
 * Un inicio de sesión exitoso reinicia el conteo. Un correo que no existe se trata igual que uno que existe (mismo conteo, mismo `401` y un tiempo de respuesta equivalente), de modo que el login no revela qué cuentas existen; el registro, en cambio, sí informa cuando un correo ya está en uso. Las solicitudes mal formadas (`400`) y el acceso con la contraseña correcta de una cuenta suspendida (`403`) no consumen intentos.
 * El conteo vive en memoria (se reinicia con el servidor), es compartido por `/auth/login` y su alias `/api/user/login` y no guarda los correos, solo una huella de ellos. Es una barrera contra adivinar la contraseña de una cuenta, no reemplaza la limitación por IP de un proxy inverso: probar una misma contraseña en muchas cuentas, o desde muchas direcciones, no se frena.
 * La dirección es la que Express ve en la conexión. Detrás de un proxy inverso o de un servicio de alojamiento todos los clientes compartirían la del proxy y cualquiera podría bloquear la cuenta de otra persona: configure `TRUST_PROXY` para tomarla de `X-Forwarded-For`. Con clientes que llegan directo déjelo en `false`; de lo contrario podrían elegir su propia dirección.
+
+### Registro y perfil
+
+* `POST /auth/register` (con sus alias `/auth/registro`, `/api/user/register` y `/api/user/registro`) y `PATCH /user/profile` responden `409` cuando el correo, el nombre de usuario o el teléfono ya pertenecen a otra cuenta: quien se equivoca necesita saberlo. Para que esa respuesta no sirva para averiguar qué cuentas existen, cada dirección IP puede acumular `DUPLICATE_MAX_ATTEMPTS` respuestas así (por defecto 10). Al agotarlas, las siguientes solicitudes a esas rutas se rechazan con `429` y `errorCode: "TOO_MANY_DUPLICATE_ATTEMPTS"` durante `DUPLICATE_LOCK_MINUTES` (por defecto 15), también las que habrían funcionado. La respuesta trae la cabecera `Retry-After` y `details.retry_after_seconds`.
+* Solo cuentan las solicitudes que terminan en `409`. Un registro o cambio correcto y las solicitudes mal formadas (`400`) no consumen intentos, y un registro correcto tampoco reinicia el conteo. Como el del login, vive en memoria, es por dirección IP (ver `TRUST_PROXY`) y no reemplaza la limitación por IP de un proxy inverso.
 
 ### Sesiones de invitado
 
@@ -246,6 +253,7 @@ Las rutas protegidas requieren la cabecera `Authorization: Bearer <token>`. Nive
 | 409 | `409_CONFLICT` | Duplicado o conflicto con otros registros. En un duplicado, `details.field` nombra el campo repetido (`email`, `userName`, `scientific_name`, `name`, `code`, `analysis_id`). |
 | 422 | `422_NON_SPECIMEN_IMAGE` | La imagen no corresponde a una roca o mineral |
 | 429 | `TOO_MANY_LOGIN_ATTEMPTS` | Se agotaron los intentos de login (ver [Inicio de sesión](#inicio-de-sesión)) |
+| 429 | `TOO_MANY_DUPLICATE_ATTEMPTS` | Demasiadas respuestas `409` en el registro o el perfil desde la misma dirección (ver [Registro y perfil](#registro-y-perfil)) |
 | 500 | `500_INTERNAL_SERVER_ERROR` | Error interno (sin detalles internos en la respuesta) |
 
 ### Autenticación (`/auth`)
@@ -364,14 +372,14 @@ Flujo de cada reconocimiento:
 
 1. **Validación previa**: si la imagen no parece una roca se responde `422 NON_SPECIMEN_IMAGE` y el archivo se elimina.
 2. **GeoDex**: se envía la imagen (base64) junto con el catálogo local como `candidates`; la respuesta se asocia a las rocas del catálogo por su `specimen_id`. Las identificaciones que no coinciden con una roca del catálogo se descartan. GeoDex informa la confianza como porcentaje (97 = 97 %) y el sistema la convierte a la escala 0–1 que usa el resto de la API.
-3. **Respaldo**: si GeoDex no está configurado, tarda más de `GEODEX_TIMEOUT_MS`, supera su cuota diaria o no devuelve un resultado aprovechable, se usa el clasificador heurístico local; así el sistema funciona completo sin depender del servicio externo. El motivo de cada intento queda guardado en `raw_ai_response.provider_attempts` del análisis.
+3. **Respaldo**: si GeoDex no está configurado, tarda más de `GEODEX_TIMEOUT_MS`, supera su cuota diaria o no devuelve un resultado aprovechable, se usa el clasificador heurístico local; así el sistema funciona completo sin depender del servicio externo. El motivo de cada intento queda guardado en `raw_ai_response.provider_attempts` del análisis (solo en la base de datos: las respuestas de la API no incluyen `raw_ai_response`).
 4. **Adjudicador asistido** (opcional) para resultados con confianza intermedia.
 
 ### Cuota de la API key
 
 Cada key tiene una cuota diaria (la de este proyecto es de **50 consultas por día**) que se renueva a las 00:00 UTC. Una consulta tarda entre 5 y 15 segundos, por eso `GEODEX_TIMEOUT_MS` vale 30000 por defecto: una consulta abortada antes de tiempo igualmente se descuenta de la cuota. Para no gastarla:
 
-* Una foto que ya fue consultada (mismo archivo y mismo catálogo) se responde desde memoria, sin llamar a GeoDex. La memoria guarda las últimas 100 fotos y se vacía al reiniciar el servidor.
+* Una foto que ya fue consultada (mismo archivo, mismo catálogo y el mismo usuario) se responde desde memoria, sin llamar a GeoDex. La memoria no se comparte entre usuarios: la misma foto enviada por otra persona se consulta de nuevo. Guarda las últimas 100 respuestas y se vacía al reiniciar el servidor.
 * Si GeoDex rechaza la key o la cuota (HTTP 401, 403 o 429), el servidor deja de consultarlo durante 15 minutos (o el plazo que indique `Retry-After`) y los reconocimientos siguen con el clasificador local, sin volver a subir la imagen.
 * Las pruebas automatizadas nunca llaman a GeoDex, de modo que no consumen la cuota.
 
@@ -439,6 +447,7 @@ Las pruebas (Jest + Supertest) son herméticas: cada archivo usa su propia base 
 | [`tests/geodex.test.js`](tests/geodex.test.js) | Cliente de GeoDex (con una respuesta real del servicio como fixture): interpretación de respuestas, pausa ante cuota agotada, memoria de fotos repetidas y respaldo heurístico. |
 | [`tests/concurrency.test.js`](tests/concurrency.test.js) | Cola de escrituras: exclusión mutua, tiempo de espera máximo y reglas de las transacciones anidadas. |
 | [`tests/login_limit.test.js`](tests/login_limit.test.js) | Límite de intentos de login: bloqueo, `Retry-After`, reinicio al ingresar, intentos simultáneos, memoria acotada, cuentas inexistentes y dirección del cliente (`TRUST_PROXY`). |
+| [`tests/duplicate_limit.test.js`](tests/duplicate_limit.test.js) | Límite de respuestas `409` en el registro y el perfil: bloqueo, `Retry-After`, contador compartido entre rutas, invitados, intentos simultáneos y fin del bloqueo. |
 | [`tests/analysis_photo.test.js`](tests/analysis_photo.test.js) | Fotos privadas: solo el dueño y los administradores, archivos ausentes o ilegibles, referencias fuera de la carpeta y carpetas servidas como archivos estáticos. |
 | [`tests/seeders.test.js`](tests/seeders.test.js), [`tests/migrations.test.js`](tests/migrations.test.js), [`tests/database.test.js`](tests/database.test.js) | Datos iniciales, administrador sembrado, migraciones, detección de esquemas desactualizados y la confirmación `--yes` de `db:reset` en producción. |
 | [`tests/security.test.js`](tests/security.test.js), [`tests/config.test.js`](tests/config.test.js) | Cuerpos vacíos o mal formados, errores sin detalles internos, cabeceras, secretos y configuración. |
@@ -461,6 +470,9 @@ Para quien consuma la API desde la aplicación móvil:
 * **Login**: los intentos fallidos se limitan por IP y correo; al agotarlos, `POST /auth/login` responde `429` (ver [Inicio de sesión](#inicio-de-sesión)). Los correos de más de 254 caracteres se rechazan.
 * **Duplicados**: un correo, nombre de usuario o nombre científico que ya existe responde `409` (`409_CONFLICT`) con `details.field`, igual que los demás duplicados; antes el registro y las rocas respondían `400`.
 * **Fotos privadas**: `/uploads/analyses/...` ya no existe; `image_url` pasa a ser `/analysis/:id/image` y requiere el token del dueño o de un administrador.
+* **Registro y perfil**: una dirección que acumula demasiadas respuestas `409` pasa a recibir `429` (ver [Registro y perfil](#registro-y-perfil)).
+* **Reconocimientos**: `GET /analysis/:id` ya no incluye `raw_ai_response` (la respuesta cruda de los proveedores), igual que el historial.
+* **Taxonomía**: `rock_count` de categorías y tipos cuenta solo las rocas activas, las mismas que lista `/category/:id/rocks` y `/type/:id/rocks`.
 
 ---
 
