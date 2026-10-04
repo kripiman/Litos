@@ -48,6 +48,19 @@ class AttemptLimiter {
     return { allowed: true };
   }
 
+  /**
+   * Whether `key` is blocked right now, without using an attempt.
+   * @returns {{ allowed: true } | { allowed: false, retryAfterMs: number }}
+   */
+  check(key) {
+    const now = this.now();
+    const entry = this.current(key, now);
+
+    return entry && entry.attempts >= this.maxAttempts
+      ? { allowed: false, retryAfterMs: entry.expiresAt - now }
+      : { allowed: true };
+  }
+
   /** The attempt succeeded: the key starts over. */
   clear(key) {
     this.entries.delete(key);

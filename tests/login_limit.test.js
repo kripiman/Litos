@@ -102,6 +102,25 @@ describe('AttemptLimiter', () => {
     expect(allAllowed(use(limiter, 'a', 3))).toBe(true);
   });
 
+  test('check() tells whether a key is blocked without using an attempt', () => {
+    const limiter = create();
+
+    for (let looks = 0; looks < 10; looks += 1) {
+      expect(limiter.check('a')).toEqual({ allowed: true });
+    }
+    use(limiter, 'a', 2);
+    expect(limiter.check('a')).toEqual({ allowed: true });
+    expect(limiter.consume('a').allowed).toBe(true); // the third: looking used none
+
+    expect(limiter.check('a')).toEqual({ allowed: false, retryAfterMs: 15 * MINUTE });
+    expect(limiter.check('b')).toEqual({ allowed: true });
+
+    now += 5 * MINUTE;
+    expect(limiter.check('a')).toEqual({ allowed: false, retryAfterMs: 10 * MINUTE });
+    now += 10 * MINUTE;
+    expect(limiter.check('a')).toEqual({ allowed: true });
+  });
+
   describe('when more keys than it can remember arrive', () => {
     test('keys whose time ran out are forgotten first', () => {
       const limiter = create({ maxEntries: 2 });

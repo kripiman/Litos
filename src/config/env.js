@@ -90,6 +90,8 @@ const env = {
   BCRYPT_ROUNDS: parseInt(process.env.BCRYPT_ROUNDS, 10) || (isTest ? 4 : 10),
   LOGIN_MAX_ATTEMPTS: positiveInteger(process.env.LOGIN_MAX_ATTEMPTS, 3),
   LOGIN_LOCK_MINUTES: positiveInteger(process.env.LOGIN_LOCK_MINUTES, 15),
+  DUPLICATE_MAX_ATTEMPTS: positiveInteger(process.env.DUPLICATE_MAX_ATTEMPTS, 10),
+  DUPLICATE_LOCK_MINUTES: positiveInteger(process.env.DUPLICATE_LOCK_MINUTES, 15),
   TRUST_PROXY: resolveTrustProxy(process.env.TRUST_PROXY),
   ADMIN_EMAIL: (process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
   ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || '',

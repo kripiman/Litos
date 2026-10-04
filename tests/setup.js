@@ -19,6 +19,8 @@ Object.assign(process.env, {
   BCRYPT_ROUNDS: '4',
   LOGIN_MAX_ATTEMPTS: '3',
   LOGIN_LOCK_MINUTES: '15',
+  DUPLICATE_MAX_ATTEMPTS: '10',
+  DUPLICATE_LOCK_MINUTES: '15',
   TRUST_PROXY: 'false',
   LOG_SQL: 'false',
   ADMIN_EMAIL: '',
