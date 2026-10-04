@@ -6,7 +6,7 @@ const { QUIZ_QUESTION_SEEDS } = require('../src/database/seed_data/quiz');
 const {
   User, UserPreference, Role, Category, Type, Specimen, Achievement, Quiz, QuizQuestion
 } = require('../src/models');
-const { createApp, auth, registerUser, uniqueEmail } = require('./helpers');
+const { createApp, auth, registerUser, createAdmin, uniqueEmail } = require('./helpers');
 
 const app = createApp();
 
@@ -19,6 +19,11 @@ const withAdminEnv = async (variables, callback) => {
     Object.assign(env, saved);
   }
 };
+
+// The initial administrator is only created while the platform has no administrator,
+// so every test that needs the seeders to create one starts from none.
+const removeAdministrators = () => User.destroy({ where: { role: 'admin' }, force: true });
+const countAdministrators = () => User.count({ where: { role: 'admin' }, paranoid: false });
 
 describe('Reference data', () => {
   test('roles are seeded with stable ids', async () => {
@@ -143,6 +148,8 @@ describe('Quiz seed', () => {
 });
 
 describe('Administrator account', () => {
+  beforeEach(removeAdministrators);
+
   test('is created from ADMIN_EMAIL and ADMIN_PASSWORD, with a hashed password', async () => {
     const email = uniqueEmail('seeded_admin');
     await withAdminEnv({ ADMIN_EMAIL: email, ADMIN_PASSWORD: 'SeededPass123', ADMIN_NAME: 'Jefe de Pruebas' }, async () => {
@@ -213,6 +220,68 @@ describe('Administrator account', () => {
     warn.mockRestore();
     expect(await User.count({ where: { email } })).toBe(0);
     expect(await User.count({ where: { email }, paranoid: false })).toBe(1);
+  });
+
+  describe('once the platform has had an administrator', () => {
+    const PASSWORD = 'SeededPass123';
+
+    const bootstrap = async () => {
+      const email = uniqueEmail('bootstrap');
+      await withAdminEnv({ ADMIN_EMAIL: email, ADMIN_PASSWORD: PASSWORD }, () => seedData());
+      const login = await request(app).post('/auth/login').send({ email, password: PASSWORD }).expect(200);
+      return { email, id: login.body.data.user.id, token: login.body.data.token };
+    };
+
+    const restart = (email) => withAdminEnv({ ADMIN_EMAIL: email, ADMIN_PASSWORD: PASSWORD }, () => seedData());
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    test('a different ADMIN_EMAIL does not add another administrator', async () => {
+      const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+      await bootstrap();
+      const other = uniqueEmail('another');
+
+      await restart(other);
+
+      expect(await User.count({ where: { email: other }, paranoid: false })).toBe(0);
+      expect(await countAdministrators()).toBe(1);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining(`${other} was not created`));
+    });
+
+    test('the initial administrator who closed their account does not come back at the next start', async () => {
+      const first = await bootstrap();
+      await createAdmin(); // closing the account of the last active administrator is refused
+      const before = await countAdministrators();
+
+      await request(app).delete('/auth/account').set(auth(first.token)).expect(200);
+      await restart(first.email);
+
+      expect(await countAdministrators()).toBe(before);
+      await request(app).post('/auth/login').send({ email: first.email, password: PASSWORD }).expect(401);
+    });
+
+    test('nor does an administrator who was demoted and then closed their account', async () => {
+      const first = await bootstrap();
+      const keeper = await createAdmin();
+      await request(app)
+        .patch(`/admin/users/${first.id}/role`)
+        .set(auth(keeper.token))
+        .send({ role: 'user' })
+        .expect(200);
+
+      const demoted = await request(app).post('/auth/login').send({ email: first.email, password: PASSWORD }).expect(200);
+      expect(demoted.body.data.user.role).toBe('user');
+      await request(app).delete('/auth/account').set(auth(demoted.body.data.token)).expect(200);
+
+      await restart(first.email);
+      await restart(first.email);
+
+      expect(await countAdministrators()).toBe(1); // the one who demoted them
+      await request(app).post('/auth/login').send({ email: first.email, password: PASSWORD }).expect(401);
+      await request(app).get('/admin/users').set(auth(demoted.body.data.token)).expect(401);
+    });
   });
 
   test('missing or weak credentials are reported instead of failing silently', async () => {

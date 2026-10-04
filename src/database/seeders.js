@@ -80,7 +80,9 @@ const seedQuizzes = async () => {
 
 /**
  * Creates the initial administrator from ADMIN_EMAIL / ADMIN_PASSWORD. Nothing is
- * created when the variables are missing: there are no built-in credentials.
+ * created when the variables are missing: there are no built-in credentials. The
+ * account is only created for a platform that has never had an administrator; further
+ * administrators are appointed through the admin API.
  */
 const seedAdministrator = async () => {
   const { ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_NAME, BCRYPT_ROUNDS } = env;
@@ -101,6 +103,16 @@ const seedAdministrator = async () => {
     } else if (existing.role !== USER_ROLES.ADMIN) {
       logger.warn(`[Seeders] ${ADMIN_EMAIL} belongs to a non-administrator account and was not promoted.`);
     }
+    return;
+  }
+
+  // Closing an account erases its email, so the lookup above cannot recognise the
+  // address of an administrator who closed theirs (or who was demoted and then closed
+  // it). Without this check the next start would hand that person a new administrator
+  // account protected by the password they already know.
+  const administrators = await User.count({ where: { role: USER_ROLES.ADMIN }, paranoid: false });
+  if (administrators > 0) {
+    logger.warn(`[Seeders] The platform already has (or had) an administrator account, so ${ADMIN_EMAIL} was not created.`);
     return;
   }
 
