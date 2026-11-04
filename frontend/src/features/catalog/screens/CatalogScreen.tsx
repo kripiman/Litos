@@ -1,0 +1,162 @@
+import { type ReactElement, useCallback, useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import type { TabScreenProps } from '@/app/navigation/types';
+import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
+import { pluralize } from '@/shared/lib/format';
+import { taxonomyOptions } from '@/shared/lib/labels';
+import { space } from '@/shared/theme/tokens';
+import { AppText } from '@/shared/ui/AppText';
+import { Banner } from '@/shared/ui/Banner';
+import { Button } from '@/shared/ui/Button';
+import { ChoiceChips } from '@/shared/ui/ChoiceChips';
+import { QueryList } from '@/shared/ui/QueryList';
+import { TextField } from '@/shared/ui/TextField';
+import { SpecimenCard } from '../components/SpecimenCard';
+import { useSpecimenList, useTaxonomy } from '../queries';
+import type { CatalogFilters } from '../schemas';
+
+interface FilterBarProps {
+  search: string;
+  onSearch: (value: string) => void;
+  categoryId: number | null;
+  onCategory: (id: number | null) => void;
+  typeId: number | null;
+  onType: (id: number | null) => void;
+  total: number | null;
+}
+
+/** Búsqueda y filtros. Vive fuera de la pantalla para que el campo no pierda el foco al escribir. */
+function FilterBar({
+  search,
+  onSearch,
+  categoryId,
+  onCategory,
+  typeId,
+  onType,
+  total,
+}: FilterBarProps): ReactElement {
+  const categories = useTaxonomy('category');
+  const types = useTaxonomy('type');
+
+  return (
+    <View style={styles.filters}>
+      <TextField
+        label="Buscar en el catálogo"
+        value={search}
+        onChangeText={onSearch}
+        placeholder="Nombre, nombre científico o fórmula"
+        autoCapitalize="none"
+        autoCorrect={false}
+        returnKeyType="search"
+        clearButtonMode="while-editing"
+      />
+      {categories.isError || types.isError ? (
+        <Banner tone="danger" message="No pudimos cargar los filtros de categoría y tipo.">
+          <Button
+            label="Reintentar filtros"
+            variant="secondary"
+            onPress={() => {
+              void categories.refetch();
+              void types.refetch();
+            }}
+          />
+        </Banner>
+      ) : (
+        <>
+          <ChoiceChips
+            label="Categoría"
+            options={taxonomyOptions(categories.data)}
+            selected={categoryId}
+            onChange={onCategory}
+            allowDeselect
+            layout="scroll"
+          />
+          <ChoiceChips
+            label="Tipo"
+            options={taxonomyOptions(types.data)}
+            selected={typeId}
+            onChange={onType}
+            allowDeselect
+            layout="scroll"
+          />
+        </>
+      )}
+      {total !== null ? (
+        <AppText variant="small" tone="textMuted" accessibilityLiveRegion="polite">
+          {pluralize(total, 'roca encontrada', 'rocas encontradas')}
+        </AppText>
+      ) : null}
+    </View>
+  );
+}
+
+export function CatalogScreen({ navigation }: TabScreenProps<'Catalog'>): ReactElement {
+  const [search, setSearch] = useState('');
+  const [categoryId, setCategoryId] = useState<number | null>(null);
+  const [typeId, setTypeId] = useState<number | null>(null);
+  const q = useDebouncedValue(search, 350);
+  const filters = useMemo<CatalogFilters>(
+    () => ({ q, categoryId, typeId }),
+    [q, categoryId, typeId],
+  );
+  const list = useSpecimenList(filters);
+  const hasFilters = search.trim() !== '' || categoryId !== null || typeId !== null;
+
+  const openSpecimen = useCallback(
+    (specimenId: string, name: string) => navigation.navigate('RockDetail', { specimenId, name }),
+    [navigation],
+  );
+
+  const clearFilters = (): void => {
+    setSearch('');
+    setCategoryId(null);
+    setTypeId(null);
+  };
+
+  return (
+    <QueryList
+      source={list}
+      items={list.data?.items ?? []}
+      keyExtractor={(item) => item.id}
+      renderItem={({ item }) => <SpecimenCard specimen={item} onOpen={openSpecimen} />}
+      numColumns={2}
+      columnWrapperStyle={styles.columns}
+      contentContainerStyle={styles.grid}
+      keyboardDismissMode="on-drag"
+      ListHeaderComponent={
+        <FilterBar
+          search={search}
+          onSearch={setSearch}
+          categoryId={categoryId}
+          onCategory={setCategoryId}
+          typeId={typeId}
+          onType={setTypeId}
+          total={list.isSuccess ? list.data.total : null}
+        />
+      }
+      loadingLabel="Cargando el catálogo"
+      errorTitle="No pudimos cargar el catálogo"
+      empty={
+        hasFilters
+          ? {
+              icon: 'magnify-close',
+              title: 'Ninguna roca coincide',
+              message: 'Prueba con otro nombre o quita alguno de los filtros.',
+              actionLabel: 'Quitar filtros',
+              onAction: clearFilters,
+            }
+          : {
+              icon: 'cube-off-outline',
+              title: 'El catálogo está vacío',
+              message: 'Cuando un administrador agregue rocas, aparecerán aquí.',
+            }
+      }
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  grid: { gap: space.sm, maxWidth: 720 },
+  columns: { gap: space.sm },
+  filters: { gap: space.md, marginBottom: space.xs },
+});
