@@ -436,6 +436,19 @@ describe('Profile', () => {
       .expect(409);
     expect(res.body).toMatchObject({ errorCode: '409_CONFLICT', message: 'Username is already taken', details: { field: 'userName' } });
   });
+
+  test('a phone that belongs to another account is reported as the phone, not the user name', async () => {
+    const phone = `+569${Date.now().toString().slice(-8)}`;
+    await registerUser(app, { phone });
+    const second = await registerUser(app);
+
+    const res = await request(app)
+      .patch('/user/profile')
+      .set(auth(second.token))
+      .send({ phone })
+      .expect(409);
+    expect(res.body).toMatchObject({ errorCode: '409_CONFLICT', message: 'Phone is already registered', details: { field: 'phone' } });
+  });
 });
 
 describe('Administrator account safety', () => {

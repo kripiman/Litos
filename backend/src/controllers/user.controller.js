@@ -37,8 +37,13 @@ const updateProfile = async (req, res, next) => {
 
     return successResponse(res, serializeUser(user), 'User profile updated successfully');
   } catch (error) {
-    // The user name is the only unique value a profile can change; the database settles who got it first.
+    // The user name and the phone are the unique values a profile can change; the database
+    // settles who got it first and reports which column collided.
     if (error.name === 'SequelizeUniqueConstraintError') {
+      const column = error.errors?.[0]?.path;
+      if (column === 'phone') {
+        return next(new AppError(409, 'Phone is already registered', ERROR_CODES.CONFLICT, { field: 'phone' }));
+      }
       return next(new AppError(409, 'Username is already taken', ERROR_CODES.CONFLICT, { field: 'userName' }));
     }
     return next(error);

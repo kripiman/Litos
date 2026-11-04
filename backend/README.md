@@ -251,7 +251,7 @@ Las rutas protegidas requieren la cabecera `Authorization: Bearer <token>`. Nive
 | 403 | `403_FORBIDDEN` | Sin permiso o cuenta suspendida |
 | 403 | `GUEST_LIMIT_REACHED` | La sesión de invitado agotó sus 10 reconocimientos |
 | 404 | `404_NOT_FOUND` | Recurso inexistente |
-| 409 | `409_CONFLICT` | Duplicado o conflicto con otros registros. En un duplicado, `details.field` nombra el campo repetido (`email`, `userName`, `scientific_name`, `name`, `code`, `analysis_id`). |
+| 409 | `409_CONFLICT` | Duplicado o conflicto con otros registros. En un duplicado, `details.field` nombra el campo repetido (`email`, `userName`, `phone`, `scientific_name`, `name`, `code`, `analysis_id`). |
 | 422 | `422_NON_SPECIMEN_IMAGE` | La imagen no corresponde a una roca o mineral |
 | 429 | `TOO_MANY_LOGIN_ATTEMPTS` | Se agotaron los intentos de login (ver [Inicio de sesión](#inicio-de-sesión)) |
 | 429 | `TOO_MANY_DUPLICATE_ATTEMPTS` | Demasiadas respuestas `409` en el registro o el perfil desde la misma dirección (ver [Registro y perfil](#registro-y-perfil)) |
