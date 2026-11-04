@@ -1,0 +1,111 @@
+import { type ReactElement, useRef, useState } from 'react';
+import { AccessibilityInfo, type TextInputInstance } from 'react-native';
+import type { RootScreenProps } from '@/app/navigation/types';
+import { isApiError } from '@/shared/api/ApiError';
+import { describeError } from '@/shared/api/errorMessages';
+import { collectFieldErrors, type FieldErrors } from '@/shared/lib/formErrors';
+import { AppText } from '@/shared/ui/AppText';
+import { Banner } from '@/shared/ui/Banner';
+import { Button } from '@/shared/ui/Button';
+import { Screen } from '@/shared/ui/Screen';
+import { TextField } from '@/shared/ui/TextField';
+import { GuestUpgradeBanner } from '../components/GuestUpgradeBanner';
+import { useLogin } from '../queries';
+import { useIsGuest } from '../session.store';
+import { type LoginForm, type LoginFormField, loginFormSchema } from '../validation';
+
+export function LoginScreen({ navigation }: RootScreenProps<'Login'>): ReactElement {
+  const [form, setForm] = useState<LoginForm>({ email: '', password: '' });
+  const [errors, setErrors] = useState<FieldErrors<LoginFormField>>({});
+  const passwordRef = useRef<TextInputInstance>(null);
+  const isGuest = useIsGuest();
+  const login = useLogin();
+
+  const update = (field: LoginFormField) => (value: string) => {
+    setForm((current) => ({ ...current, [field]: value }));
+    setErrors((current) => ({ ...current, [field]: undefined }));
+  };
+
+  const submit = (): void => {
+    const parsed = loginFormSchema.safeParse(form);
+    if (!parsed.success) {
+      setErrors(collectFieldErrors(parsed.error));
+      AccessibilityInfo.announceForAccessibility('Revisa los campos marcados.');
+      return;
+    }
+    // Al entrar, la navegación se reinicia con la cuenta nueva (también desde el modal de invitado).
+    login.mutate(parsed.data);
+  };
+
+  return (
+    <Screen
+      footer={
+        <>
+          <Button label="Iniciar sesión" onPress={submit} loading={login.isPending} />
+          <Button
+            label="No tengo cuenta: crear una"
+            variant="quiet"
+            onPress={() => navigation.replace('Register')}
+          />
+        </>
+      }
+    >
+      <AppText variant="title" header>
+        Entra a tu colección
+      </AppText>
+
+      {isGuest ? (
+        <GuestUpgradeBanner
+          title="El avance de invitado no se transfiere al iniciar sesión"
+          message="Si entras con una cuenta que ya existe, los reconocimientos de esta sesión de invitado no pasan a ella. Para conservarlos, crea una cuenta nueva."
+          replace
+        />
+      ) : null}
+
+      {login.isError ? (
+        <Banner
+          tone="danger"
+          title="No pudiste iniciar sesión"
+          message={loginErrorMessage(login.error)}
+        />
+      ) : null}
+
+      <TextField
+        label="Correo"
+        value={form.email}
+        onChangeText={update('email')}
+        error={errors.email}
+        autoCapitalize="none"
+        autoComplete="email"
+        textContentType="emailAddress"
+        keyboardType="email-address"
+        returnKeyType="next"
+        onSubmitEditing={() => passwordRef.current?.focus()}
+        submitBehavior="submit"
+        placeholder="nombre@dominio.cl"
+      />
+      <TextField
+        ref={passwordRef}
+        label="Contraseña"
+        value={form.password}
+        onChangeText={update('password')}
+        error={errors.password}
+        secret
+        autoComplete="current-password"
+        textContentType="password"
+        returnKeyType="go"
+        onSubmitEditing={submit}
+      />
+    </Screen>
+  );
+}
+
+function loginErrorMessage(error: unknown): string {
+  // En el login, 401 y 403 hablan de las credenciales y de la cuenta, no de una sesión vencida.
+  if (isApiError(error) && error.kind === 'http') {
+    if (error.status === 401)
+      return 'El correo o la contraseña no coinciden. Revísalos e intenta de nuevo.';
+    if (error.status === 403) return 'Esta cuenta está suspendida. Contacta a un administrador.';
+  }
+  return describeError(error);
+}
