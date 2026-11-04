@@ -1,0 +1,149 @@
+import { type ReactElement, type Ref, useId, useState } from 'react';
+import {
+  Pressable,
+  StyleSheet,
+  TextInput,
+  type TextInputInstance,
+  type TextInputProps,
+  View,
+} from 'react-native';
+import { MIN_TOUCH, palette, radius, space, typeScale } from '@/shared/theme/tokens';
+import { AppText } from './AppText';
+import { Icon } from './Icon';
+
+interface TextFieldProps
+  extends Omit<TextInputProps, 'style' | 'placeholderTextColor' | 'secureTextEntry'> {
+  label: string;
+  value: string;
+  onChangeText: (value: string) => void;
+  error?: string | null | undefined;
+  hint?: string | undefined;
+  /** Campo de contraseña con botón para mostrarla u ocultarla. */
+  secret?: boolean;
+  /** Muestra un contador `n / max` cuando se define `maxLength`. */
+  showCounter?: boolean;
+  ref?: Ref<TextInputInstance>;
+}
+
+export function TextField({
+  label,
+  value,
+  onChangeText,
+  error,
+  hint,
+  secret = false,
+  showCounter = false,
+  maxLength,
+  multiline,
+  ref,
+  ...inputProps
+}: TextFieldProps): ReactElement {
+  const [focused, setFocused] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  const errorId = useId();
+  const hasError = Boolean(error);
+  const description = [hint, error].filter(Boolean).join('. ');
+
+  return (
+    <View style={styles.wrapper}>
+      <AppText variant="small" tone="text" nativeID={`${errorId}-label`}>
+        {label}
+      </AppText>
+      <View
+        style={[
+          styles.field,
+          multiline && styles.multiline,
+          focused && styles.focused,
+          hasError && styles.invalid,
+        ]}
+      >
+        <TextInput
+          {...inputProps}
+          ref={ref}
+          value={value}
+          onChangeText={onChangeText}
+          maxLength={maxLength}
+          multiline={multiline}
+          secureTextEntry={secret && !revealed}
+          placeholderTextColor={palette.textMuted}
+          selectionColor={palette.amber}
+          cursorColor={palette.amber}
+          onFocus={(event) => {
+            setFocused(true);
+            inputProps.onFocus?.(event);
+          }}
+          onBlur={(event) => {
+            setFocused(false);
+            inputProps.onBlur?.(event);
+          }}
+          accessibilityLabel={label}
+          accessibilityHint={description || undefined}
+          aria-invalid={hasError}
+          style={[styles.input, multiline && styles.inputMultiline]}
+        />
+        {secret ? (
+          <Pressable
+            onPress={() => setRevealed((current) => !current)}
+            accessibilityRole="button"
+            accessibilityLabel={revealed ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+            hitSlop={8}
+            style={styles.reveal}
+          >
+            <Icon name={revealed ? 'eye-off-outline' : 'eye-outline'} color={palette.textMuted} />
+          </Pressable>
+        ) : null}
+      </View>
+      {hint && !hasError ? (
+        <AppText variant="caption" tone="textMuted">
+          {hint}
+        </AppText>
+      ) : null}
+      {hasError ? (
+        <View style={styles.errorRow} accessibilityLiveRegion="polite">
+          <Icon name="alert-circle-outline" size={16} color={palette.danger} />
+          <AppText variant="caption" tone="danger" style={styles.errorText}>
+            {error}
+          </AppText>
+        </View>
+      ) : null}
+      {showCounter && maxLength ? (
+        <AppText variant="caption" tone="textMuted" style={styles.counter}>
+          {`${value.length} / ${maxLength}`}
+        </AppText>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrapper: { gap: space.xxs + 2 },
+  field: {
+    minHeight: MIN_TOUCH,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1.5,
+    borderColor: palette.controlBorder,
+    borderRadius: radius.sm,
+    backgroundColor: palette.vitrine,
+  },
+  multiline: { alignItems: 'flex-start', minHeight: 112 },
+  focused: { borderColor: palette.amber, borderWidth: 2 },
+  invalid: { borderColor: palette.danger },
+  input: {
+    flex: 1,
+    ...typeScale.body,
+    color: palette.text,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xs,
+  },
+  inputMultiline: { minHeight: 108, textAlignVertical: 'top' },
+  reveal: {
+    width: MIN_TOUCH,
+    height: MIN_TOUCH,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  errorRow: { flexDirection: 'row', gap: space.xxs, alignItems: 'flex-start' },
+  errorText: { flex: 1 },
+  counter: { alignSelf: 'flex-end' },
+});

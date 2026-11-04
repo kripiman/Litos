@@ -1,0 +1,99 @@
+import type { ReactElement } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { describeError } from '@/shared/api/errorMessages';
+import { palette, space } from '@/shared/theme/tokens';
+import { AppText } from './AppText';
+import { Button } from './Button';
+import { Icon, type IconName } from './Icon';
+
+interface LoadingStateProps {
+  /** Qué se está cargando, en palabras de la persona ("Cargando el catálogo"). */
+  label: string;
+}
+
+export function LoadingState({ label }: LoadingStateProps): ReactElement {
+  return (
+    <View style={styles.container} accessibilityRole="progressbar" accessibilityLabel={label}>
+      <ActivityIndicator color={palette.amber} size="large" />
+      <AppText tone="textMuted" align="center">
+        {label}
+      </AppText>
+    </View>
+  );
+}
+
+export interface EmptyStateProps {
+  icon: IconName;
+  title: string;
+  message: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}
+
+export function EmptyState({
+  icon,
+  title,
+  message,
+  actionLabel,
+  onAction,
+}: EmptyStateProps): ReactElement {
+  return (
+    <View style={styles.container}>
+      <Icon name={icon} size={40} color={palette.textMuted} />
+      <AppText variant="heading" align="center" header>
+        {title}
+      </AppText>
+      <AppText tone="textMuted" align="center" style={styles.message}>
+        {message}
+      </AppText>
+      {actionLabel && onAction ? (
+        <Button label={actionLabel} onPress={onAction} variant="secondary" />
+      ) : null}
+    </View>
+  );
+}
+
+interface ErrorStateProps {
+  error: unknown;
+  /** Qué no se pudo cargar ("No pudimos cargar tu colección"). */
+  title: string;
+  onRetry: () => void;
+  retrying?: boolean;
+}
+
+export function ErrorState({
+  error,
+  title,
+  onRetry,
+  retrying = false,
+}: ErrorStateProps): ReactElement {
+  return (
+    <View style={styles.container} accessibilityLiveRegion="polite">
+      <Icon name="alert-circle-outline" size={40} color={palette.danger} />
+      <AppText variant="heading" align="center" header>
+        {title}
+      </AppText>
+      <AppText tone="textMuted" align="center" style={styles.message}>
+        {describeError(error)}
+      </AppText>
+      <Button
+        label="Reintentar"
+        icon="refresh"
+        onPress={onRetry}
+        loading={retrying}
+        variant="secondary"
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.sm,
+    paddingVertical: space.xl,
+    paddingHorizontal: space.lg,
+  },
+  message: { maxWidth: 420 },
+});
