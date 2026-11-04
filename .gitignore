@@ -1,9 +1,16 @@
-.env
+# Dependencias, secretos y registros (cualquier carpeta)
 node_modules/
+.env
 *.log
+
+# Datos locales del backend
 *.sqlite*
 uploads/
+
+# Archivos de herramientas locales, en cualquier carpeta
 graphify-out/
 AGENTS.md
 .agents/
-docs/
+
+# Notas de trabajo que viven solo en la raíz (frontend/docs sí se versiona)
+/docs/

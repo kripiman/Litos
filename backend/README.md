@@ -60,8 +60,9 @@ No es necesario instalar SQLite por separado: el controlador `sqlite3` incluye e
 1. **Clonar el repositorio**:
    ```bash
    git clone <URL_DEL_REPOSITORIO>
-   cd ProjectDSM_2026_2
+   cd ProjectDSM_2026_2/backend
    ```
+   El backend vive en la carpeta `backend/` del repositorio; la aplicación móvil está en `frontend/`. Todos los comandos de esta guía se ejecutan dentro de `backend/`.
 
 2. **Instalar las dependencias**:
    ```bash
@@ -83,7 +84,7 @@ No es necesario instalar SQLite por separado: el controlador `sqlite3` incluye e
    ```bash
    npm start
    ```
-   El servidor queda disponible en `http://localhost:8080` (puerto configurable con `PORT`). Puede comprobarlo con `GET /health`.
+   El servidor queda disponible en `http://localhost:8080` (puerto configurable con `PORT`). Puede comprobarlo con `GET /health`. Escucha en todas las interfaces de red, así que un teléfono en la misma red Wi-Fi lo alcanza en `http://<IP-del-PC>:8080` (por ejemplo `http://192.168.1.20:8080`); `localhost` en el teléfono apunta al propio teléfono. El emulador de Android usa `http://10.0.2.2:8080`.
 
 > `npm start` también crea las tablas que falten y carga los datos iniciales al arrancar, por lo que el paso 4 es opcional en una instalación nueva.
 
@@ -395,7 +396,7 @@ curl -H "Authorization: Bearer $GEODEX_API_KEY" "$GEODEX_API_URL/api/v1/key/usag
 ## Estructura del Proyecto
 
 ```text
-ProjectDSM_2026_2/
+backend/
 ├── src/
 │   ├── config/                # Constantes de dominio, variables de entorno, conexión y configuración de sequelize-cli
 │   ├── controllers/           # Controladores HTTP (auth, user, rock, taxonomy, analysis, collection, achievement, feedback, quiz, event, admin)
