@@ -97,7 +97,7 @@ export function ChoiceChips<Value extends string | number>(
         )}
       </View>
       {error ? (
-        <View style={styles.error} accessibilityLiveRegion="polite">
+        <View style={styles.error}>
           <Icon name="alert-circle-outline" size={16} color={palette.danger} />
           <AppText variant="caption" tone="danger" style={styles.errorText}>
             {error}

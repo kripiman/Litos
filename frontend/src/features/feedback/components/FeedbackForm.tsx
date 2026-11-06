@@ -1,7 +1,8 @@
 import { type ReactElement, useState } from 'react';
-import { AccessibilityInfo, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSpecimenOptions } from '@/features/catalog';
 import { describeError } from '@/shared/api/errorMessages';
+import { useFieldFocus } from '@/shared/hooks/useFieldFocus';
 import { formatDateTime } from '@/shared/lib/format';
 import type { FieldErrors } from '@/shared/lib/formErrors';
 import { space } from '@/shared/theme/tokens';
@@ -29,6 +30,12 @@ const RATING_OPTIONS = ratingValues.map((value) => ({
   icon: RATING_ICONS[value],
 }));
 
+const FIELD_ORDER = [
+  'rating',
+  'suggestion',
+  'comments',
+] as const satisfies readonly FeedbackField[];
+
 interface FeedbackEditorProps {
   analysisId: string;
   identifiedSpecimenId: string | null;
@@ -46,6 +53,7 @@ function FeedbackEditor({
 }: FeedbackEditorProps): ReactElement {
   const [draft, setDraft] = useState<FeedbackDraft>(() => draftFrom(saved));
   const [errors, setErrors] = useState<FieldErrors<FeedbackField>>({});
+  const fields = useFieldFocus<FeedbackField>(FIELD_ORDER);
   const [confirmation, setConfirmation] = useState<string | null>(null);
   const save = useSaveFeedback(analysisId);
   const options = useSpecimenOptions();
@@ -66,7 +74,7 @@ function FeedbackEditor({
     const validation = validateFeedback(draft, identifiedSpecimenId);
     if (!validation.ok) {
       setErrors(validation.errors);
-      AccessibilityInfo.announceForAccessibility('Revisa la evaluación antes de enviarla.');
+      fields.focusFirstError(validation.errors);
       return;
     }
     save.mutate(
@@ -76,8 +84,8 @@ function FeedbackEditor({
           const message = exists
             ? 'Actualizamos tu evaluación.'
             : 'Guardamos tu evaluación. Gracias por ayudar a mejorar el reconocimiento.';
+          // El aviso de éxito se lee solo al aparecer.
           setConfirmation(message);
-          AccessibilityInfo.announceForAccessibility(message);
         },
       },
     );
@@ -126,6 +134,7 @@ function FeedbackEditor({
       ) : null}
 
       <TextField
+        ref={fields.refFor('comments')}
         label="Comentario (opcional)"
         value={draft.comments}
         onChangeText={(comments) => change({ comments })}

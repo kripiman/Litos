@@ -1,5 +1,6 @@
-import type { ReactElement } from 'react';
+import { type ReactElement, useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { announce } from '@/shared/a11y/announce';
 import { describeError } from '@/shared/api/errorMessages';
 import { palette, space } from '@/shared/theme/tokens';
 import { AppText } from './AppText';
@@ -67,14 +68,20 @@ export function ErrorState({
   onRetry,
   retrying = false,
 }: ErrorStateProps): ReactElement {
+  const message = describeError(error);
+
+  useEffect(() => {
+    announce(`${title}. ${message}`);
+  }, [title, message]);
+
   return (
-    <View style={styles.container} accessibilityLiveRegion="polite">
+    <View style={styles.container}>
       <Icon name="alert-circle-outline" size={40} color={palette.danger} />
       <AppText variant="heading" align="center" header>
         {title}
       </AppText>
       <AppText tone="textMuted" align="center" style={styles.message}>
-        {describeError(error)}
+        {message}
       </AppText>
       <Button
         label="Reintentar"

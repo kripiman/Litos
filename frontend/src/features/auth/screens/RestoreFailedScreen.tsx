@@ -33,7 +33,7 @@ export function RestoreFailedScreen(): ReactElement {
         </>
       }
     >
-      <View style={styles.body} accessibilityLiveRegion="polite">
+      <View style={styles.body}>
         <Icon name="cloud-alert-outline" size={48} color={palette.danger} />
         <AppText variant="title" header align="center">
           No pudimos verificar tu sesión

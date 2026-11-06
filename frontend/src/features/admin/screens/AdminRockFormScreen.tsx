@@ -1,9 +1,10 @@
 import { Image } from 'expo-image';
 import { type ReactElement, useState } from 'react';
-import { AccessibilityInfo, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { RootScreenProps } from '@/app/navigation/types';
 import { SpecimenImage, useTaxonomy } from '@/features/catalog';
 import { describeError } from '@/shared/api/errorMessages';
+import { useFieldFocus } from '@/shared/hooks/useFieldFocus';
 import { conflictFieldErrors, type FieldErrors } from '@/shared/lib/formErrors';
 import { RARITY_LABELS, rarityValues, taxonomyOptions } from '@/shared/lib/labels';
 import { type PickedImage, useImageSelection } from '@/shared/media/useImageSelection';
@@ -32,6 +33,23 @@ const CONFLICT_FIELDS = { scientific_name: 'scientificName' } as const satisfies
   Record<string, RockFormField>
 >;
 
+/** Campos en el orden de la pantalla, para llevar el foco al primero con error. */
+const FIELD_ORDER = [
+  'image',
+  'name',
+  'scientificName',
+  'description',
+  'categoryId',
+  'typeId',
+  'rarity',
+  'hardnessMin',
+  'hardnessMax',
+  'luster',
+  'color',
+  'streak',
+  'formula',
+] as const satisfies readonly RockFormField[];
+
 type TextFieldName = {
   [Field in keyof RockFormState]: RockFormState[Field] extends string ? Field : never;
 }[keyof RockFormState];
@@ -51,6 +69,7 @@ function RockEditor({ rock, onDone }: EditorProps): ReactElement {
   const save = useSaveRock();
   const remove = useDeleteRock();
   const { pick, picking } = useImageSelection();
+  const fields = useFieldFocus<RockFormField>(FIELD_ORDER);
 
   const set = <Field extends keyof RockFormState>(
     field: Field,
@@ -73,15 +92,18 @@ function RockEditor({ rock, onDone }: EditorProps): ReactElement {
     const validation = validateRockForm(form, { isNew, hasImage: image !== null });
     if (!validation.ok) {
       setErrors(validation.errors);
-      AccessibilityInfo.announceForAccessibility('Revisa los campos marcados.');
+      fields.focusFirstError(validation.errors);
       return;
     }
     save.mutate(
       { id: rock?.id, payload: validation.payload, image },
       {
         onSuccess: onDone,
-        onError: (error) =>
-          setErrors((current) => ({ ...current, ...conflictFieldErrors(error, CONFLICT_FIELDS) })),
+        onError: (error) => {
+          const conflicts = conflictFieldErrors(error, CONFLICT_FIELDS);
+          setErrors((current) => ({ ...current, ...conflicts }));
+          fields.focusFirstError(conflicts);
+        },
       },
     );
   };
@@ -136,11 +158,12 @@ function RockEditor({ rock, onDone }: EditorProps): ReactElement {
           onPress={() => void choosePhoto()}
           loading={picking}
         />
-        {errors.image ? <Banner tone="danger" message={errors.image} /> : null}
+        {errors.image ? <Banner tone="danger" message={errors.image} live={false} /> : null}
       </Section>
 
       <Section title="Identificación">
         <TextField
+          ref={fields.refFor('name')}
           label="Nombre"
           value={form.name}
           onChangeText={text('name')}
@@ -148,6 +171,7 @@ function RockEditor({ rock, onDone }: EditorProps): ReactElement {
           maxLength={150}
         />
         <TextField
+          ref={fields.refFor('scientificName')}
           label={isNew ? 'Nombre científico (opcional)' : 'Nombre científico'}
           value={form.scientificName}
           onChangeText={text('scientificName')}
@@ -156,6 +180,7 @@ function RockEditor({ rock, onDone }: EditorProps): ReactElement {
           maxLength={150}
         />
         <TextField
+          ref={fields.refFor('description')}
           label="Descripción"
           value={form.description}
           onChangeText={text('description')}
@@ -209,6 +234,7 @@ function RockEditor({ rock, onDone }: EditorProps): ReactElement {
         <View style={styles.pair}>
           <View style={styles.flex}>
             <TextField
+              ref={fields.refFor('hardnessMin')}
               label="Dureza mínima"
               value={form.hardnessMin}
               onChangeText={text('hardnessMin')}
@@ -218,6 +244,7 @@ function RockEditor({ rock, onDone }: EditorProps): ReactElement {
           </View>
           <View style={styles.flex}>
             <TextField
+              ref={fields.refFor('hardnessMax')}
               label="Dureza máxima"
               value={form.hardnessMax}
               onChangeText={text('hardnessMax')}
@@ -228,24 +255,28 @@ function RockEditor({ rock, onDone }: EditorProps): ReactElement {
           </View>
         </View>
         <TextField
+          ref={fields.refFor('luster')}
           label="Brillo (opcional)"
           value={form.luster}
           onChangeText={text('luster')}
           maxLength={500}
         />
         <TextField
+          ref={fields.refFor('color')}
           label="Color (opcional)"
           value={form.color}
           onChangeText={text('color')}
           maxLength={500}
         />
         <TextField
+          ref={fields.refFor('streak')}
           label="Raya (opcional)"
           value={form.streak}
           onChangeText={text('streak')}
           maxLength={500}
         />
         <TextField
+          ref={fields.refFor('formula')}
           label="Fórmula química (opcional)"
           value={form.formula}
           onChangeText={text('formula')}

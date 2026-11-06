@@ -1,8 +1,8 @@
-import { type ReactElement, useRef, useState } from 'react';
-import { AccessibilityInfo, type TextInputInstance } from 'react-native';
+import { type ReactElement, useState } from 'react';
 import type { RootScreenProps } from '@/app/navigation/types';
 import { isApiError } from '@/shared/api/ApiError';
 import { describeError } from '@/shared/api/errorMessages';
+import { useFieldFocus } from '@/shared/hooks/useFieldFocus';
 import { collectFieldErrors, type FieldErrors } from '@/shared/lib/formErrors';
 import { AppText } from '@/shared/ui/AppText';
 import { Banner } from '@/shared/ui/Banner';
@@ -14,10 +14,12 @@ import { useLogin } from '../queries';
 import { useIsGuest } from '../session.store';
 import { type LoginForm, type LoginFormField, loginFormSchema } from '../validation';
 
+const FIELD_ORDER = ['email', 'password'] as const satisfies readonly LoginFormField[];
+
 export function LoginScreen({ navigation }: RootScreenProps<'Login'>): ReactElement {
   const [form, setForm] = useState<LoginForm>({ email: '', password: '' });
   const [errors, setErrors] = useState<FieldErrors<LoginFormField>>({});
-  const passwordRef = useRef<TextInputInstance>(null);
+  const fields = useFieldFocus<LoginFormField>(FIELD_ORDER);
   const isGuest = useIsGuest();
   const login = useLogin();
 
@@ -29,8 +31,9 @@ export function LoginScreen({ navigation }: RootScreenProps<'Login'>): ReactElem
   const submit = (): void => {
     const parsed = loginFormSchema.safeParse(form);
     if (!parsed.success) {
-      setErrors(collectFieldErrors(parsed.error));
-      AccessibilityInfo.announceForAccessibility('Revisa los campos marcados.');
+      const found = collectFieldErrors<LoginFormField>(parsed.error);
+      setErrors(found);
+      fields.focusFirstError(found);
       return;
     }
     // Al entrar con otra cuenta la navegación se reinicia y esta pantalla desaparece sola. Si
@@ -76,6 +79,7 @@ export function LoginScreen({ navigation }: RootScreenProps<'Login'>): ReactElem
       ) : null}
 
       <TextField
+        ref={fields.refFor('email')}
         label="Correo"
         value={form.email}
         onChangeText={update('email')}
@@ -85,12 +89,12 @@ export function LoginScreen({ navigation }: RootScreenProps<'Login'>): ReactElem
         textContentType="emailAddress"
         keyboardType="email-address"
         returnKeyType="next"
-        onSubmitEditing={() => passwordRef.current?.focus()}
+        onSubmitEditing={() => fields.focusField('password')}
         submitBehavior="submit"
         placeholder="nombre@dominio.cl"
       />
       <TextField
-        ref={passwordRef}
+        ref={fields.refFor('password')}
         label="Contraseña"
         value={form.password}
         onChangeText={update('password')}

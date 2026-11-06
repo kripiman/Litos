@@ -1,5 +1,6 @@
-import type { ReactElement, ReactNode } from 'react';
+import { type ReactElement, type ReactNode, useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { announce } from '@/shared/a11y/announce';
 import { palette, radius, space } from '@/shared/theme/tokens';
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
@@ -10,6 +11,11 @@ interface BannerProps {
   tone: BannerTone;
   title?: string;
   message: string;
+  /**
+   * Lee el aviso con el lector de pantalla al aparecer y cada vez que cambia su texto. Por defecto
+   * solo los errores y las confirmaciones; los avisos fijos de una pantalla se leen al recorrerla.
+   */
+  live?: boolean;
   /** Acción opcional (por ejemplo, un botón para crear la cuenta). */
   children?: ReactNode;
 }
@@ -22,13 +28,17 @@ const TONES = {
 } as const satisfies Record<BannerTone, { icon: IconName; color: string }>;
 
 /** Mensaje de estado con ícono y texto: el color nunca es la única señal. */
-export function Banner({ tone, title, message, children }: BannerProps): ReactElement {
+export function Banner({ tone, title, message, live, children }: BannerProps): ReactElement {
   const { icon, color } = TONES[tone];
+  const spoken = live ?? (tone === 'danger' || tone === 'success');
+  const text = title ? `${title}. ${message}` : message;
+
+  useEffect(() => {
+    if (spoken) announce(text);
+  }, [spoken, text]);
+
   return (
-    <View
-      style={[styles.banner, { borderColor: color }]}
-      accessibilityLiveRegion={tone === 'danger' ? 'assertive' : 'polite'}
-    >
+    <View style={[styles.banner, { borderColor: color }]}>
       <View style={styles.row}>
         <Icon name={icon} size={22} color={color} />
         <View style={styles.texts}>

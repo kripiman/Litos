@@ -1,9 +1,9 @@
 import { type ReactElement, useState } from 'react';
-import { AccessibilityInfo } from 'react-native';
 import type { RootScreenProps } from '@/app/navigation/types';
 import { useTaxonomy } from '@/features/catalog';
 import { CONDITION_LABELS, conditionTypeValues } from '@/features/progress';
 import { describeError } from '@/shared/api/errorMessages';
+import { useFieldFocus } from '@/shared/hooks/useFieldFocus';
 import { conflictFieldErrors, type FieldErrors } from '@/shared/lib/formErrors';
 import { taxonomyOptions } from '@/shared/lib/labels';
 import { AppText } from '@/shared/ui/AppText';
@@ -34,6 +34,18 @@ const CONFLICT_FIELDS = { code: 'code' } as const satisfies Partial<
   Record<string, AchievementFormField>
 >;
 
+/** Campos en el orden de la pantalla, para llevar el foco al primero con error. */
+const FIELD_ORDER = [
+  'code',
+  'title',
+  'description',
+  'conditionType',
+  'categoryId',
+  'minScore',
+  'requiredCount',
+  'xpReward',
+] as const satisfies readonly AchievementFormField[];
+
 interface EditorProps {
   achievement: AdminAchievement | undefined;
   onDone: () => void;
@@ -42,6 +54,7 @@ interface EditorProps {
 function AchievementEditor({ achievement, onDone }: EditorProps): ReactElement {
   const [form, setForm] = useState<AchievementFormState>(() => achievementFormFrom(achievement));
   const [errors, setErrors] = useState<FieldErrors<AchievementFormField>>({});
+  const fields = useFieldFocus<AchievementFormField>(FIELD_ORDER);
   const categories = useTaxonomy('category');
   const save = useSaveAchievement();
   const deactivate = useDeactivateAchievement();
@@ -58,7 +71,7 @@ function AchievementEditor({ achievement, onDone }: EditorProps): ReactElement {
     const validation = validateAchievementForm(form, achievement === undefined);
     if (!validation.ok) {
       setErrors(validation.errors);
-      AccessibilityInfo.announceForAccessibility('Revisa los campos marcados.');
+      fields.focusFirstError(validation.errors);
       return;
     }
     const { code, payload } = validation.payload;
@@ -66,8 +79,11 @@ function AchievementEditor({ achievement, onDone }: EditorProps): ReactElement {
       { target: achievement ? { id: achievement.id } : { code }, payload },
       {
         onSuccess: onDone,
-        onError: (error) =>
-          setErrors((current) => ({ ...current, ...conflictFieldErrors(error, CONFLICT_FIELDS) })),
+        onError: (error) => {
+          const conflicts = conflictFieldErrors(error, CONFLICT_FIELDS);
+          setErrors((current) => ({ ...current, ...conflicts }));
+          fields.focusFirstError(conflicts);
+        },
       },
     );
   };
@@ -95,6 +111,7 @@ function AchievementEditor({ achievement, onDone }: EditorProps): ReactElement {
           <AppText variant="small" tone="textMuted">{`Código: ${achievement.code}`}</AppText>
         ) : (
           <TextField
+            ref={fields.refFor('code')}
             label="Código"
             value={form.code}
             onChangeText={(value) => set('code', value.toUpperCase())}
@@ -105,6 +122,7 @@ function AchievementEditor({ achievement, onDone }: EditorProps): ReactElement {
           />
         )}
         <TextField
+          ref={fields.refFor('title')}
           label="Título"
           value={form.title}
           onChangeText={(value) => set('title', value)}
@@ -112,6 +130,7 @@ function AchievementEditor({ achievement, onDone }: EditorProps): ReactElement {
           maxLength={100}
         />
         <TextField
+          ref={fields.refFor('description')}
           label="Descripción"
           value={form.description}
           onChangeText={(value) => set('description', value)}
@@ -148,6 +167,7 @@ function AchievementEditor({ achievement, onDone }: EditorProps): ReactElement {
         ) : null}
         {form.conditionType === 'QUIZ_SCORE' ? (
           <TextField
+            ref={fields.refFor('minScore')}
             label="Puntaje mínimo (0 a 100)"
             value={form.minScore}
             onChangeText={(value) => set('minScore', value)}
@@ -156,6 +176,7 @@ function AchievementEditor({ achievement, onDone }: EditorProps): ReactElement {
           />
         ) : null}
         <TextField
+          ref={fields.refFor('requiredCount')}
           label="Cantidad necesaria"
           value={form.requiredCount}
           onChangeText={(value) => set('requiredCount', value)}
@@ -163,6 +184,7 @@ function AchievementEditor({ achievement, onDone }: EditorProps): ReactElement {
           keyboardType="number-pad"
         />
         <TextField
+          ref={fields.refFor('xpReward')}
           label="Experiencia que otorga (XP)"
           value={form.xpReward}
           onChangeText={(value) => set('xpReward', value)}

@@ -1,8 +1,9 @@
 import { type ReactElement, useState } from 'react';
-import { AccessibilityInfo } from 'react-native';
 import type { RootScreenProps } from '@/app/navigation/types';
 import { type Profile, useProfile } from '@/features/auth';
+import { announce } from '@/shared/a11y/announce';
 import { describeError } from '@/shared/api/errorMessages';
+import { useFieldFocus } from '@/shared/hooks/useFieldFocus';
 import { collectFieldErrors, conflictFieldErrors, type FieldErrors } from '@/shared/lib/formErrors';
 import { Banner } from '@/shared/ui/Banner';
 import { Button } from '@/shared/ui/Button';
@@ -17,6 +18,12 @@ import { type ProfileForm, type ProfileFormField, profileFormSchema } from '../v
 const CONFLICT_FIELDS = { userName: 'userName', phone: 'phone' } as const satisfies Partial<
   Record<string, ProfileFormField>
 >;
+
+const FIELD_ORDER = [
+  'displayName',
+  'userName',
+  'phone',
+] as const satisfies readonly ProfileFormField[];
 
 function formFrom(profile: Profile): ProfileForm {
   return {
@@ -50,6 +57,7 @@ function ProfileEditor({
   const [form, setForm] = useState<ProfileForm>(() => formFrom(profile));
   const [errors, setErrors] = useState<FieldErrors<ProfileFormField>>({});
   const update = useUpdateProfile();
+  const fields = useFieldFocus<ProfileFormField>(FIELD_ORDER);
   const changes = changesBetween(form, profile);
   const hasChanges = Object.keys(changes).length > 0;
 
@@ -61,17 +69,21 @@ function ProfileEditor({
   const submit = (): void => {
     const parsed = profileFormSchema.safeParse(form);
     if (!parsed.success) {
-      setErrors(collectFieldErrors(parsed.error));
-      AccessibilityInfo.announceForAccessibility('Revisa los campos marcados.');
+      const found = collectFieldErrors<ProfileFormField>(parsed.error);
+      setErrors(found);
+      fields.focusFirstError(found);
       return;
     }
     update.mutate(changes, {
       onSuccess: () => {
-        AccessibilityInfo.announceForAccessibility('Guardamos tu perfil.');
+        announce('Guardamos tu perfil.');
         onDone();
       },
-      onError: (error) =>
-        setErrors((current) => ({ ...current, ...conflictFieldErrors(error, CONFLICT_FIELDS) })),
+      onError: (error) => {
+        const conflicts = conflictFieldErrors(error, CONFLICT_FIELDS);
+        setErrors((current) => ({ ...current, ...conflicts }));
+        fields.focusFirstError(conflicts);
+      },
     });
   };
 
@@ -97,6 +109,7 @@ function ProfileEditor({
         />
       ) : null}
       <TextField
+        ref={fields.refFor('displayName')}
         label="Nombre visible"
         value={form.displayName}
         onChangeText={set('displayName')}
@@ -105,6 +118,7 @@ function ProfileEditor({
         autoComplete="name"
       />
       <TextField
+        ref={fields.refFor('userName')}
         label="Nombre de usuario"
         value={form.userName}
         onChangeText={set('userName')}
@@ -114,6 +128,7 @@ function ProfileEditor({
         autoComplete="username"
       />
       <TextField
+        ref={fields.refFor('phone')}
         label="Teléfono (opcional)"
         value={form.phone}
         onChangeText={set('phone')}

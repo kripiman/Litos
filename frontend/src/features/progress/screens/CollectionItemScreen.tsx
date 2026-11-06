@@ -1,5 +1,4 @@
 import { type ReactElement, useState } from 'react';
-import { AccessibilityInfo } from 'react-native';
 import type { RootScreenProps } from '@/app/navigation/types';
 import { SpecimenImage, SpecimenPlacard } from '@/features/catalog';
 import { describeError } from '@/shared/api/errorMessages';
@@ -29,10 +28,7 @@ function NotesEditor({ item }: { item: CollectionItemDetail }): ReactElement {
     update.mutate(
       { notes: trimmed === '' ? null : trimmed },
       {
-        onSuccess: () => {
-          setSaved(true);
-          AccessibilityInfo.announceForAccessibility('Guardamos tus notas.');
-        },
+        onSuccess: () => setSaved(true),
       },
     );
   };

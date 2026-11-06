@@ -1,6 +1,7 @@
-import { type ReactElement, useCallback, useMemo, useState } from 'react';
+import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { TabScreenProps } from '@/app/navigation/types';
+import { announce } from '@/shared/a11y/announce';
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
 import { pluralize } from '@/shared/lib/format';
 import { taxonomyOptions } from '@/shared/lib/labels';
@@ -22,7 +23,8 @@ interface FilterBarProps {
   onCategory: (id: number | null) => void;
   typeId: number | null;
   onType: (id: number | null) => void;
-  total: number | null;
+  /** "12 rocas encontradas", o `null` mientras no hay resultado. */
+  count: string | null;
 }
 
 /** Búsqueda y filtros. Vive fuera de la pantalla para que el campo no pierda el foco al escribir. */
@@ -33,7 +35,7 @@ function FilterBar({
   onCategory,
   typeId,
   onType,
-  total,
+  count,
 }: FilterBarProps): ReactElement {
   const categories = useTaxonomy('category');
   const types = useTaxonomy('type');
@@ -81,9 +83,9 @@ function FilterBar({
           />
         </>
       )}
-      {total !== null ? (
-        <AppText variant="small" tone="textMuted" accessibilityLiveRegion="polite">
-          {pluralize(total, 'roca encontrada', 'rocas encontradas')}
+      {count !== null ? (
+        <AppText variant="small" tone="textMuted">
+          {count}
         </AppText>
       ) : null}
     </View>
@@ -101,6 +103,19 @@ export function CatalogScreen({ navigation }: TabScreenProps<'Catalog'>): ReactE
   );
   const list = useSpecimenList(filters);
   const hasFilters = search.trim() !== '' || categoryId !== null || typeId !== null;
+  const count = list.isSuccess
+    ? pluralize(list.data.total, 'roca encontrada', 'rocas encontradas')
+    : null;
+  // Mientras llega la búsqueda nueva se muestra el conteo anterior, pero no se lee.
+  const freshCount = list.isPlaceholderData ? null : count;
+
+  // Tras cambiar la búsqueda o un filtro se lee cuántas rocas quedaron; al abrir el catálogo, no.
+  const announcedFor = useRef(filters);
+  useEffect(() => {
+    if (freshCount === null || announcedFor.current === filters) return;
+    announcedFor.current = filters;
+    announce(freshCount);
+  }, [freshCount, filters]);
 
   const openSpecimen = useCallback(
     (specimenId: string, name: string) => navigation.navigate('RockDetail', { specimenId, name }),
@@ -131,7 +146,7 @@ export function CatalogScreen({ navigation }: TabScreenProps<'Catalog'>): ReactE
           onCategory={setCategoryId}
           typeId={typeId}
           onType={setTypeId}
-          total={list.isSuccess ? list.data.total : null}
+          count={count}
         />
       }
       loadingLabel="Cargando el catálogo"

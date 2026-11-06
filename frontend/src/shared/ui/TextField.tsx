@@ -1,4 +1,4 @@
-import { type ReactElement, type Ref, useId, useState } from 'react';
+import { type ReactElement, type Ref, useState } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -7,6 +7,7 @@ import {
   type TextInputProps,
   View,
 } from 'react-native';
+import { HIDDEN_FROM_READER } from '@/shared/a11y/hidden';
 import { MIN_TOUCH, palette, radius, space, typeScale } from '@/shared/theme/tokens';
 import { AppText } from './AppText';
 import { Icon } from './Icon';
@@ -50,13 +51,13 @@ export function TextField({
 }: TextFieldProps): ReactElement {
   const [focused, setFocused] = useState(false);
   const [revealed, setRevealed] = useState(false);
-  const errorId = useId();
   const hasError = Boolean(error);
-  const description = [hint, error].filter(Boolean).join('. ');
 
+  // El campo lleva su nombre, su error y su ayuda; los textos visibles se ocultan al lector para que
+  // no se lean dos veces.
   return (
     <View style={styles.wrapper}>
-      <AppText variant="small" tone="text" nativeID={`${errorId}-label`}>
+      <AppText variant="small" tone="text" {...HIDDEN_FROM_READER}>
         {label}
       </AppText>
       <View
@@ -87,9 +88,8 @@ export function TextField({
             setFocused(false);
             inputProps.onBlur?.(event);
           }}
-          accessibilityLabel={label}
-          accessibilityHint={description || undefined}
-          aria-invalid={hasError}
+          accessibilityLabel={hasError ? `${label}. Error: ${error}` : label}
+          accessibilityHint={hint}
           style={[styles.input, multiline && styles.inputMultiline]}
         />
         {secret ? (
@@ -105,12 +105,12 @@ export function TextField({
         ) : null}
       </View>
       {hint && !hasError ? (
-        <AppText variant="caption" tone="textMuted">
+        <AppText variant="caption" tone="textMuted" {...HIDDEN_FROM_READER}>
           {hint}
         </AppText>
       ) : null}
       {hasError ? (
-        <View style={styles.errorRow} accessibilityLiveRegion="polite">
+        <View style={styles.errorRow} {...HIDDEN_FROM_READER}>
           <Icon name="alert-circle-outline" size={16} color={palette.danger} />
           <AppText variant="caption" tone="danger" style={styles.errorText}>
             {error}

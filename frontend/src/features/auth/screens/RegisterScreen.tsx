@@ -1,7 +1,7 @@
-import { type ReactElement, useRef, useState } from 'react';
-import { AccessibilityInfo, type TextInputInstance } from 'react-native';
+import { type ReactElement, useState } from 'react';
 import type { RootScreenProps } from '@/app/navigation/types';
 import { describeError } from '@/shared/api/errorMessages';
+import { useFieldFocus } from '@/shared/hooks/useFieldFocus';
 import { pluralize } from '@/shared/lib/format';
 import { collectFieldErrors, conflictFieldErrors, type FieldErrors } from '@/shared/lib/formErrors';
 import { AppText } from '@/shared/ui/AppText';
@@ -26,13 +26,18 @@ const CONFLICT_FIELDS = { email: 'email', userName: 'userName' } as const satisf
   Record<string, RegisterFormField>
 >;
 
+const FIELD_ORDER = [
+  'displayName',
+  'userName',
+  'email',
+  'password',
+  'passwordConfirm',
+] as const satisfies readonly RegisterFormField[];
+
 export function RegisterScreen({ navigation }: RootScreenProps<'Register'>): ReactElement {
   const [form, setForm] = useState<RegisterForm>(EMPTY_FORM);
   const [errors, setErrors] = useState<FieldErrors<RegisterFormField>>({});
-  const userNameRef = useRef<TextInputInstance>(null);
-  const emailRef = useRef<TextInputInstance>(null);
-  const passwordRef = useRef<TextInputInstance>(null);
-  const confirmRef = useRef<TextInputInstance>(null);
+  const fields = useFieldFocus<RegisterFormField>(FIELD_ORDER);
   const isGuest = useIsGuest();
   const profile = useProfile();
   const registerAccount = useRegister();
@@ -45,8 +50,9 @@ export function RegisterScreen({ navigation }: RootScreenProps<'Register'>): Rea
   const submit = (): void => {
     const parsed = registerFormSchema.safeParse(form);
     if (!parsed.success) {
-      setErrors(collectFieldErrors(parsed.error));
-      AccessibilityInfo.announceForAccessibility('Revisa los campos marcados.');
+      const found = collectFieldErrors<RegisterFormField>(parsed.error);
+      setErrors(found);
+      fields.focusFirstError(found);
       return;
     }
     const { email, password, userName, displayName } = parsed.data;
@@ -62,8 +68,11 @@ export function RegisterScreen({ navigation }: RootScreenProps<'Register'>): Rea
           if (outcome.fromGuest)
             navigation.replace('AccountCreated', { migrated: outcome.migrated });
         },
-        onError: (error) =>
-          setErrors((current) => ({ ...current, ...conflictFieldErrors(error, CONFLICT_FIELDS) })),
+        onError: (error) => {
+          const conflicts = conflictFieldErrors(error, CONFLICT_FIELDS);
+          setErrors((current) => ({ ...current, ...conflicts }));
+          fields.focusFirstError(conflicts);
+        },
       },
     );
   };
@@ -109,6 +118,7 @@ export function RegisterScreen({ navigation }: RootScreenProps<'Register'>): Rea
       ) : null}
 
       <TextField
+        ref={fields.refFor('displayName')}
         label="Nombre visible (opcional)"
         value={form.displayName}
         onChangeText={update('displayName')}
@@ -118,11 +128,11 @@ export function RegisterScreen({ navigation }: RootScreenProps<'Register'>): Rea
         textContentType="name"
         returnKeyType="next"
         submitBehavior="submit"
-        onSubmitEditing={() => userNameRef.current?.focus()}
+        onSubmitEditing={() => fields.focusField('userName')}
         maxLength={60}
       />
       <TextField
-        ref={userNameRef}
+        ref={fields.refFor('userName')}
         label="Nombre de usuario (opcional)"
         value={form.userName}
         onChangeText={update('userName')}
@@ -132,11 +142,11 @@ export function RegisterScreen({ navigation }: RootScreenProps<'Register'>): Rea
         textContentType="username"
         returnKeyType="next"
         submitBehavior="submit"
-        onSubmitEditing={() => emailRef.current?.focus()}
+        onSubmitEditing={() => fields.focusField('email')}
         maxLength={30}
       />
       <TextField
-        ref={emailRef}
+        ref={fields.refFor('email')}
         label="Correo"
         value={form.email}
         onChangeText={update('email')}
@@ -147,11 +157,11 @@ export function RegisterScreen({ navigation }: RootScreenProps<'Register'>): Rea
         keyboardType="email-address"
         returnKeyType="next"
         submitBehavior="submit"
-        onSubmitEditing={() => passwordRef.current?.focus()}
+        onSubmitEditing={() => fields.focusField('password')}
         placeholder="nombre@dominio.cl"
       />
       <TextField
-        ref={passwordRef}
+        ref={fields.refFor('password')}
         label="Contraseña"
         value={form.password}
         onChangeText={update('password')}
@@ -162,10 +172,10 @@ export function RegisterScreen({ navigation }: RootScreenProps<'Register'>): Rea
         textContentType="newPassword"
         returnKeyType="next"
         submitBehavior="submit"
-        onSubmitEditing={() => confirmRef.current?.focus()}
+        onSubmitEditing={() => fields.focusField('passwordConfirm')}
       />
       <TextField
-        ref={confirmRef}
+        ref={fields.refFor('passwordConfirm')}
         label="Repite la contraseña"
         value={form.passwordConfirm}
         onChangeText={update('passwordConfirm')}

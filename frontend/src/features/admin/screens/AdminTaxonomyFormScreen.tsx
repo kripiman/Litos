@@ -1,8 +1,8 @@
 import { type ReactElement, useState } from 'react';
-import { AccessibilityInfo } from 'react-native';
 import type { RootScreenProps } from '@/app/navigation/types';
 import { type Taxonomy, type TaxonomyKind, useTaxonomy } from '@/features/catalog';
 import { describeError } from '@/shared/api/errorMessages';
+import { useFieldFocus } from '@/shared/hooks/useFieldFocus';
 import { pluralize } from '@/shared/lib/format';
 import { conflictFieldErrors } from '@/shared/lib/formErrors';
 import { taxonomyLabel } from '@/shared/lib/labels';
@@ -23,6 +23,8 @@ interface EditorProps {
   onDone: () => void;
 }
 
+const FIELD_ORDER = ['name'] as const;
+
 function TaxonomyEditor({ kind, item, onDone }: EditorProps): ReactElement {
   const text = TAXONOMY_TEXT[kind];
   const [name, setName] = useState(item?.name ?? '');
@@ -30,12 +32,17 @@ function TaxonomyEditor({ kind, item, onDone }: EditorProps): ReactElement {
   const [nameError, setNameError] = useState<string | undefined>(undefined);
   const save = useSaveTaxonomy(kind);
   const remove = useDeleteTaxonomy(kind);
+  const fields = useFieldFocus<'name'>(FIELD_ORDER);
+
+  const markName = (message: string): void => {
+    setNameError(message);
+    fields.focusFirstError({ name: message });
+  };
 
   const submit = (): void => {
     const trimmed = name.trim();
     if (trimmed.length < 2 || trimmed.length > 60) {
-      setNameError('El nombre debe tener entre 2 y 60 caracteres.');
-      AccessibilityInfo.announceForAccessibility('Revisa el nombre.');
+      markName('El nombre debe tener entre 2 y 60 caracteres.');
       return;
     }
     const visible = description.trim();
@@ -44,7 +51,7 @@ function TaxonomyEditor({ kind, item, onDone }: EditorProps): ReactElement {
       {
         onSuccess: onDone,
         onError: (error) => {
-          if (conflictFieldErrors(error, { name: 'name' }).name) setNameError(text.duplicate);
+          if (conflictFieldErrors(error, { name: 'name' }).name) markName(text.duplicate);
         },
       },
     );
@@ -74,6 +81,7 @@ function TaxonomyEditor({ kind, item, onDone }: EditorProps): ReactElement {
         />
       ) : null}
       <TextField
+        ref={fields.refFor('name')}
         label="Nombre interno"
         value={name}
         onChangeText={(value) => {
