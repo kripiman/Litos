@@ -506,6 +506,25 @@ describe('Rock catalog hardening', () => {
     await request(app).patch(`/rock/${created.body.rock.id}`).set(auth(admin.token)).send({ imgUrl: 'https://example.com/b.jpg', description: 'Otra descripción' }).expect(200);
   });
 
+  test('replacing the picture of a seeded rock removes both of its files', async () => {
+    const thumbnail = path.join(env.SPECIMEN_UPLOAD_DIR, 'sandstone_thumb.jpg');
+    const full = path.join(env.SPECIMEN_UPLOAD_DIR, 'sandstone_full.jpg');
+    expect(fs.existsSync(thumbnail) && fs.existsSync(full)).toBe(true);
+
+    const res = await request(app).patch('/rock/sandstone').set(auth(admin.token)).attach('image', makeImage(600)).expect(200);
+
+    expect(res.body.rock.thumbnail_url).toBe(res.body.rock.full_image_url);
+    expect(fs.existsSync(thumbnail)).toBe(false);
+    expect(fs.existsSync(full)).toBe(false);
+  });
+
+  test('a picture given as a link also becomes the thumbnail', async () => {
+    const res = await request(app).patch('/rock/granite').set(auth(admin.token)).send({ imgUrl: 'https://example.com/granite.jpg' }).expect(200);
+
+    expect(res.body.rock.thumbnail_url).toBe('https://example.com/granite.jpg');
+    expect(fs.existsSync(path.join(env.SPECIMEN_UPLOAD_DIR, 'granite_thumb.jpg'))).toBe(false);
+  });
+
   test('only files inside the upload folder can ever be removed', async () => {
     const outside = path.join(env.SPECIMEN_UPLOAD_DIR, '..', 'precious.txt');
     fs.writeFileSync(outside, 'keep me');

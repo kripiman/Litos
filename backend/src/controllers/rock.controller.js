@@ -138,7 +138,12 @@ const update = async (req, res, next) => {
   try {
     const { id } = req.params;
     const changes = req.body;
+    // As on creation, a new picture is also the thumbnail unless one is given.
+    if (changes.full_image_url !== undefined && changes.thumbnail_url === undefined) {
+      changes.thumbnail_url = changes.full_image_url;
+    }
     let previousImage;
+    let previousThumbnail;
 
     const rock = await sequelize.transaction(async (transaction) => {
       const current = await Specimen.findOne({ where: { id }, transaction });
@@ -163,16 +168,21 @@ const update = async (req, res, next) => {
       }
 
       previousImage = current.full_image_url;
+      previousThumbnail = current.thumbnail_url;
       await current.update(changes, { transaction });
       return current;
     });
 
     // A picture that this update replaced no longer has a use: do not leave it on disk.
-    if (changes.full_image_url && changes.full_image_url !== previousImage) {
-      await removeStoredImage(previousImage, {
-        urlPrefix: UPLOAD_URL_PREFIXES.SPECIMENS,
-        directory: env.SPECIMEN_UPLOAD_DIR
-      });
+    // The seeded rocks keep their thumbnail in a file of its own, which goes too.
+    const inUse = new Set([rock.full_image_url, rock.thumbnail_url]);
+    for (const previous of new Set([previousImage, previousThumbnail])) {
+      if (!inUse.has(previous)) {
+        await removeStoredImage(previous, {
+          urlPrefix: UPLOAD_URL_PREFIXES.SPECIMENS,
+          directory: env.SPECIMEN_UPLOAD_DIR
+        });
+      }
     }
 
     const updated = await Specimen.findByPk(rock.id, { include: CatalogService.relations() });
