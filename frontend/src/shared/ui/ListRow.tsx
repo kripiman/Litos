@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { MIN_TOUCH, palette, space } from '@/shared/theme/tokens';
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
+import { useFocusRing } from './useFocusRing';
 
 interface ListRowProps {
   title: string;
@@ -23,6 +24,7 @@ export function ListRow({
   onPress,
   hint,
 }: ListRowProps): ReactElement {
+  const { focusProps, ringStyle } = useFocusRing();
   const content = (
     <>
       {icon ? <Icon name={icon} size={22} color={palette.textMuted} /> : null}
@@ -43,10 +45,11 @@ export function ListRow({
 
   return (
     <Pressable
+      {...focusProps}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityHint={hint}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed, ringStyle]}
     >
       {content}
     </Pressable>

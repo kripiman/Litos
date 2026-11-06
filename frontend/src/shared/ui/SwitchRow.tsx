@@ -1,7 +1,9 @@
 import type { ReactElement } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { HIDDEN_FROM_READER } from '@/shared/a11y/hidden';
 import { MIN_TOUCH, palette, space } from '@/shared/theme/tokens';
 import { AppText } from './AppText';
+import { useFocusRing } from './useFocusRing';
 
 interface SwitchRowProps {
   label: string;
@@ -11,6 +13,10 @@ interface SwitchRowProps {
   disabled?: boolean;
 }
 
+/**
+ * Toda la fila es el interruptor: se toca en cualquier parte y el lector de pantalla la lee una sola
+ * vez, con su estado. Apagado, el riel claro y el círculo oscuro superan 3:1 contra el fondo.
+ */
 export function SwitchRow({
   label,
   description,
@@ -18,8 +24,18 @@ export function SwitchRow({
   onValueChange,
   disabled = false,
 }: SwitchRowProps): ReactElement {
+  const { focusProps, ringStyle } = useFocusRing();
   return (
-    <View style={styles.row}>
+    <Pressable
+      {...focusProps}
+      onPress={() => onValueChange(!value)}
+      disabled={disabled}
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityHint={description}
+      accessibilityState={{ checked: value, disabled }}
+      style={[styles.row, ringStyle]}
+    >
       <View style={styles.texts}>
         <AppText variant="bodyStrong">{label}</AppText>
         {description ? (
@@ -28,17 +44,17 @@ export function SwitchRow({
           </AppText>
         ) : null}
       </View>
-      <Switch
-        value={value}
-        onValueChange={onValueChange}
-        disabled={disabled}
-        accessibilityLabel={label}
-        accessibilityHint={description}
-        trackColor={{ false: palette.line, true: palette.amber }}
-        thumbColor={value ? palette.onAmber : palette.textMuted}
-        ios_backgroundColor={palette.line}
-      />
-    </View>
+      <View {...HIDDEN_FROM_READER}>
+        <Switch
+          value={value}
+          onValueChange={onValueChange}
+          disabled={disabled}
+          trackColor={{ false: palette.controlBorder, true: palette.amber }}
+          thumbColor={value ? palette.onAmber : palette.wall}
+          ios_backgroundColor={palette.controlBorder}
+        />
+      </View>
+    </Pressable>
   );
 }
 

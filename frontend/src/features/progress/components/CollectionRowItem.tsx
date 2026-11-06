@@ -6,6 +6,7 @@ import { categoryLabel } from '@/shared/lib/labels';
 import { MIN_TOUCH, palette, radius, space } from '@/shared/theme/tokens';
 import { AppText } from '@/shared/ui/AppText';
 import { Icon } from '@/shared/ui/Icon';
+import { useFocusRing } from '@/shared/ui/useFocusRing';
 import type { CollectionRow } from '../collectionRows';
 
 function CollectionRowItemBase({
@@ -19,15 +20,22 @@ function CollectionRowItemBase({
   const detail = discovered
     ? `Primer hallazgo: ${formatDate(row.discoveredAt)}. Reconocida ${pluralize(row.occurrences, 'vez', 'veces')}.`
     : 'Por descubrir';
+  const { focusProps, ringStyle } = useFocusRing();
   return (
     <Pressable
+      {...focusProps}
       onPress={() => onOpen(row)}
       accessibilityRole="button"
       accessibilityLabel={`${row.name}. ${detail}${row.favorite ? ' Favorita.' : ''}`}
       accessibilityHint={
         discovered ? 'Abre tu registro de esta roca' : 'Abre la ficha del catálogo'
       }
-      style={({ pressed }) => [styles.row, !discovered && styles.locked, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.row,
+        !discovered && styles.locked,
+        pressed && styles.pressed,
+        ringStyle,
+      ]}
     >
       <View style={styles.thumb}>
         {discovered ? (

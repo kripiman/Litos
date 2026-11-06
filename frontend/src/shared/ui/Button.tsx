@@ -1,8 +1,9 @@
-import { type ReactElement, useState } from 'react';
+import type { ReactElement } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { MIN_TOUCH, palette, radius, space } from '@/shared/theme/tokens';
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
+import { useFocusRing } from './useFocusRing';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger';
 
@@ -37,7 +38,7 @@ export function Button({
   accessibilityLabel,
   testID,
 }: ButtonProps): ReactElement {
-  const [focused, setFocused] = useState(false);
+  const { focusProps, ringStyle } = useFocusRing();
   const inactive = disabled || loading;
   const tone = LABEL_TONE[variant];
 
@@ -46,8 +47,7 @@ export function Button({
       testID={testID}
       onPress={onPress}
       disabled={inactive}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
+      {...focusProps}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={hint}
@@ -57,7 +57,7 @@ export function Button({
         styles[variant],
         pressed && !inactive && styles.pressed,
         inactive && styles.inactive,
-        focused && styles.focused,
+        ringStyle,
       ]}
     >
       <View style={styles.content}>
@@ -96,5 +96,4 @@ const styles = StyleSheet.create({
   danger: { backgroundColor: 'transparent', borderColor: palette.danger },
   pressed: { opacity: 0.8 },
   inactive: { opacity: 0.5 },
-  focused: { borderColor: palette.text, borderWidth: 2 },
 });

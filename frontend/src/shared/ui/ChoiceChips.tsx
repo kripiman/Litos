@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { MIN_TOUCH, palette, radius, space } from '@/shared/theme/tokens';
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
+import { useFocusRing } from './useFocusRing';
 
 export interface ChipOption<Value extends string | number> {
   value: Value;
@@ -34,6 +35,44 @@ type ChoiceChipsProps<Value extends string | number> = Selection<Value> & {
   error?: string | undefined;
 };
 
+interface ChipProps {
+  label: string;
+  icon: IconName | undefined;
+  active: boolean;
+  stacked: boolean;
+  onPress: () => void;
+}
+
+function Chip({ label, icon, active, stacked, onPress }: ChipProps): ReactElement {
+  const { focusProps, ringStyle } = useFocusRing();
+  return (
+    <Pressable
+      {...focusProps}
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: active }}
+      accessibilityLabel={label}
+      style={({ pressed }) => [
+        stacked ? styles.row : styles.chip,
+        active && styles.active,
+        pressed && styles.pressed,
+        ringStyle,
+      ]}
+    >
+      {icon ? (
+        <Icon
+          name={icon}
+          size={stacked ? 22 : 16}
+          color={active ? palette.onAmber : palette.text}
+        />
+      ) : null}
+      <AppText variant={stacked ? 'bodyStrong' : 'small'} tone={active ? 'onAmber' : 'text'}>
+        {label}
+      </AppText>
+    </Pressable>
+  );
+}
+
 /** Selección única. La opción activa se marca con un check o su ícono, no solo con color. */
 export function ChoiceChips<Value extends string | number>(
   props: ChoiceChipsProps<Value>,
@@ -48,31 +87,15 @@ export function ChoiceChips<Value extends string | number>(
 
   const chips = options.map((option) => {
     const active = option.value === selected;
-    const icon = option.icon ?? (active ? 'check' : undefined);
     return (
-      <Pressable
+      <Chip
         key={String(option.value)}
+        label={option.label}
+        icon={option.icon ?? (active ? 'check' : undefined)}
+        active={active}
+        stacked={stacked}
         onPress={() => choose(option.value)}
-        accessibilityRole="radio"
-        accessibilityState={{ checked: active }}
-        accessibilityLabel={option.label}
-        style={({ pressed }) => [
-          stacked ? styles.row : styles.chip,
-          active && styles.active,
-          pressed && styles.pressed,
-        ]}
-      >
-        {icon ? (
-          <Icon
-            name={icon}
-            size={stacked ? 22 : 16}
-            color={active ? palette.onAmber : palette.text}
-          />
-        ) : null}
-        <AppText variant={stacked ? 'bodyStrong' : 'small'} tone={active ? 'onAmber' : 'text'}>
-          {option.label}
-        </AppText>
-      </Pressable>
+      />
     );
   });
 
@@ -114,7 +137,7 @@ const styles = StyleSheet.create({
   wrap: { flexWrap: 'wrap' },
   stack: { gap: space.xs },
   chip: {
-    minHeight: MIN_TOUCH - 8,
+    minHeight: MIN_TOUCH,
     paddingHorizontal: space.sm,
     borderRadius: radius.pill,
     borderWidth: 1.5,
@@ -122,7 +145,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.xxs,
-    marginVertical: 4,
   },
   row: {
     minHeight: MIN_TOUCH,

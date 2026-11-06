@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { MIN_TOUCH, palette, radius, space } from '@/shared/theme/tokens';
 import { AppText } from './AppText';
+import { useFocusRing } from './useFocusRing';
 
 interface Segment<Value extends string> {
   value: Value;
@@ -15,6 +16,30 @@ interface SegmentedTabsProps<Value extends string> {
   onChange: (value: Value) => void;
 }
 
+interface SegmentTabProps {
+  label: string;
+  active: boolean;
+  onPress: () => void;
+}
+
+function SegmentTab({ label, active, onPress }: SegmentTabProps): ReactElement {
+  const { focusProps, ringStyle } = useFocusRing();
+  return (
+    <Pressable
+      {...focusProps}
+      onPress={onPress}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: active }}
+      style={[styles.segment, active && styles.active, ringStyle]}
+    >
+      <AppText variant="small" tone={active ? 'text' : 'textMuted'} align="center">
+        {label}
+      </AppText>
+      {active ? <View style={styles.underline} /> : null}
+    </Pressable>
+  );
+}
+
 export function SegmentedTabs<Value extends string>({
   label,
   segments,
@@ -23,23 +48,14 @@ export function SegmentedTabs<Value extends string>({
 }: SegmentedTabsProps<Value>): ReactElement {
   return (
     <View style={styles.track} accessibilityRole="tablist" accessibilityLabel={label}>
-      {segments.map((segment) => {
-        const active = segment.value === value;
-        return (
-          <Pressable
-            key={segment.value}
-            onPress={() => onChange(segment.value)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
-            style={[styles.segment, active && styles.active]}
-          >
-            <AppText variant="small" tone={active ? 'text' : 'textMuted'} align="center">
-              {segment.label}
-            </AppText>
-            {active ? <View style={styles.underline} /> : null}
-          </Pressable>
-        );
-      })}
+      {segments.map((segment) => (
+        <SegmentTab
+          key={segment.value}
+          label={segment.label}
+          active={segment.value === value}
+          onPress={() => onChange(segment.value)}
+        />
+      ))}
     </View>
   );
 }
@@ -54,7 +70,7 @@ const styles = StyleSheet.create({
   },
   segment: {
     flex: 1,
-    minHeight: MIN_TOUCH - 4,
+    minHeight: MIN_TOUCH,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.sm,

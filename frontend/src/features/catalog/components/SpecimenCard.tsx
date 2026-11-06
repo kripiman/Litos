@@ -3,6 +3,7 @@ import { Pressable, StyleSheet } from 'react-native';
 import { categoryLabel } from '@/shared/lib/labels';
 import type { Specimen } from '@/shared/model/specimen';
 import { palette, radius } from '@/shared/theme/tokens';
+import { useFocusRing } from '@/shared/ui/useFocusRing';
 import { Placard } from './Placard';
 import { SpecimenImage } from './SpecimenImage';
 
@@ -13,13 +14,15 @@ interface SpecimenCardProps {
 
 function SpecimenCardBase({ specimen, onOpen }: SpecimenCardProps): ReactElement {
   const category = categoryLabel(specimen.category);
+  const { focusProps, ringStyle } = useFocusRing();
   return (
     <Pressable
+      {...focusProps}
       onPress={() => onOpen(specimen.id, specimen.name_es)}
       accessibilityRole="button"
       accessibilityLabel={`${specimen.name_es}, ${category}`}
       accessibilityHint="Abre la ficha de la roca"
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.card, pressed && styles.pressed, ringStyle]}
     >
       <SpecimenImage
         path={specimen.thumbnail_url}
