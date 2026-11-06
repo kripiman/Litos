@@ -71,6 +71,7 @@ export function QueryList<Item>({
     <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.safe}>
       <FlatList
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
         {...list}
         data={source.isError ? [] : items}
         contentContainerStyle={[styles.content, contentContainerStyle]}

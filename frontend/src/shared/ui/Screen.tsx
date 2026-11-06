@@ -39,6 +39,7 @@ export function Screen({
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
+            showsVerticalScrollIndicator={false}
             refreshControl={onRefresh ? appRefreshControl(refreshing, onRefresh) : undefined}
           >
             {children}
