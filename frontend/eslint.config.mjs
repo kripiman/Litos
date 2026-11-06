@@ -1,5 +1,5 @@
-// ESLint queda solo para las reglas que necesitan información de tipos;
-// formato y lint sintáctico los resuelve Biome.
+// ESLint queda para las reglas que necesitan información de tipos y para las de accesibilidad que
+// Biome no puede expresar; formato y el resto del lint sintáctico los resuelve Biome.
 import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
@@ -41,6 +41,38 @@ export default defineConfig(
       '@typescript-eslint/switch-exhaustiveness-check': [
         'error',
         { considerDefaultExhaustiveForUnions: true },
+      ],
+    },
+  },
+  {
+    // Accesibilidad. El plugin de React Native no soporta ESLint 10, así que se usan selectores.
+    files: ['src/**/*.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "JSXOpeningElement[name.name='Pressable']:not(:has(JSXAttribute[name.name='accessibilityRole']))",
+          message:
+            'Todo Pressable declara accessibilityRole para que el lector de pantalla sepa qué es.',
+        },
+        {
+          selector: "JSXAttribute[name.name='accessibilityLiveRegion']",
+          message: 'accessibilityLiveRegion solo existe en Android: usa announce() de shared/a11y.',
+        },
+        {
+          selector: "JSXAttribute[name.name='allowFontScaling'][value.expression.value=false]",
+          message: 'El texto debe crecer con el tamaño de letra del sistema.',
+        },
+        {
+          selector: "JSXAttribute[name.name='maxFontSizeMultiplier']",
+          message: 'El texto debe crecer con el tamaño de letra del sistema.',
+        },
+        {
+          selector: "JSXAttribute[name.name='aria-invalid']",
+          message:
+            'aria-invalid no tiene efecto en el teléfono: el error va en el nombre del campo.',
+        },
       ],
     },
   },
