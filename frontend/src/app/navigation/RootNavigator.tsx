@@ -7,6 +7,7 @@ import {
   type ReactElement,
   Suspense,
 } from 'react';
+import { Platform } from 'react-native';
 import { TAXONOMY_TEXT } from '@/features/admin/labels';
 import { useSessionStore } from '@/features/auth';
 import { AccountCreatedScreen } from '@/features/auth/screens/AccountCreatedScreen';
@@ -24,6 +25,7 @@ import { CollectionScreen } from '@/features/progress/screens/CollectionScreen';
 import { AnalysisDetailScreen } from '@/features/recognition/screens/AnalysisDetailScreen';
 import { AnalysisHistoryScreen } from '@/features/recognition/screens/AnalysisHistoryScreen';
 import { RecognitionResultScreen } from '@/features/recognition/screens/RecognitionResultScreen';
+import { Button } from '@/shared/ui/Button';
 import { LoadingState } from '@/shared/ui/StateViews';
 import { MainTabs } from './MainTabs';
 import { tabTitle } from './tabs';
@@ -169,7 +171,19 @@ export function RootNavigator(): ReactElement {
           options={{ title: 'Mis evaluaciones' }}
         />
 
-        <Stack.Group screenOptions={{ presentation: 'modal' }}>
+        {/* En iOS un modal no trae botón para volver: sin "Cancelar" solo se cierra deslizando. */}
+        <Stack.Group
+          screenOptions={({ navigation }) => ({
+            presentation: 'modal',
+            ...(Platform.OS === 'ios'
+              ? {
+                  headerLeft: () => (
+                    <Button label="Cancelar" variant="quiet" onPress={() => navigation.goBack()} />
+                  ),
+                }
+              : {}),
+          })}
+        >
           <Stack.Screen
             name="Login"
             component={LoginScreen}
