@@ -25,6 +25,16 @@ interface TextFieldProps
   ref?: Ref<TextInputInstance>;
 }
 
+/**
+ * Sin mayúscula automática ni autocorrector: en Android el teclado puede cambiar la primera letra
+ * o una palabra de la contraseña, sobre todo al mostrarla, y luego no coincide al iniciar sesión.
+ */
+const SECRET_INPUT = {
+  autoCapitalize: 'none',
+  autoCorrect: false,
+  spellCheck: false,
+} as const satisfies Partial<TextInputProps>;
+
 export function TextField({
   label,
   value,
@@ -58,6 +68,7 @@ export function TextField({
         ]}
       >
         <TextInput
+          {...(secret ? SECRET_INPUT : {})}
           {...inputProps}
           ref={ref}
           value={value}
