@@ -242,7 +242,7 @@ La dirección visual completa está en [`DESIGN.md`](DESIGN.md). Estas son las d
 
 ## Capturas
 
-Se tomaron de la versión web en una ventana de 390 × 844 con datos de prueba. La foto de roca es una imagen de prueba generada.
+Se tomaron de la versión web en una ventana de 390 × 844 con datos de prueba. Las fotos de rocas son las que trae el seeder del backend ([créditos](../backend/src/database/seed_data/images/CREDITS.md)); la de los reconocimientos es la del cuarzo. Las capturas 4 a 7 son de una sesión reconocida con GeoDex. Las demás usaron el clasificador heurístico local, que falló con esa foto: por eso la evaluación de la captura 11 lo marca como incorrecto y sugiere Cuarzo.
 
 | | | |
 |:-:|:-:|:-:|
