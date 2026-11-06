@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import type { TabScreenProps } from '@/app/navigation/types';
 import { announce } from '@/shared/a11y/announce';
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
+import { useLargeText } from '@/shared/hooks/useLargeText';
 import { pluralize } from '@/shared/lib/format';
 import { taxonomyOptions } from '@/shared/lib/labels';
 import { space } from '@/shared/theme/tokens';
@@ -103,6 +104,8 @@ export function CatalogScreen({ navigation }: TabScreenProps<'Catalog'>): ReactE
   );
   const list = useSpecimenList(filters);
   const hasFilters = search.trim() !== '' || categoryId !== null || typeId !== null;
+  // Con texto grande, una tarjeta por fila: dos columnas cortarían los nombres.
+  const columns = useLargeText() ? 1 : 2;
   const count = list.isSuccess
     ? pluralize(list.data.total, 'roca encontrada', 'rocas encontradas')
     : null;
@@ -134,8 +137,9 @@ export function CatalogScreen({ navigation }: TabScreenProps<'Catalog'>): ReactE
       items={list.data?.items ?? []}
       keyExtractor={(item) => item.id}
       renderItem={({ item }) => <SpecimenCard specimen={item} onOpen={openSpecimen} />}
-      numColumns={2}
-      columnWrapperStyle={styles.columns}
+      key={`columns-${columns}`}
+      numColumns={columns}
+      {...(columns > 1 ? { columnWrapperStyle: styles.columns } : {})}
       contentContainerStyle={styles.grid}
       keyboardDismissMode="on-drag"
       ListHeaderComponent={

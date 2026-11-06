@@ -1,5 +1,6 @@
 import type { ReactElement, Ref } from 'react';
 import { type HostInstance, StyleSheet, View } from 'react-native';
+import { useLargeText } from '@/shared/hooks/useLargeText';
 import { palette, space } from '@/shared/theme/tokens';
 import { AppText } from '@/shared/ui/AppText';
 
@@ -24,6 +25,9 @@ export function Placard({
   nameRef,
 }: PlacardProps): ReactElement {
   const feature = size === 'feature';
+  // Con texto grande la tarjeta ocupa todo el ancho y muestra el nombre completo.
+  const largeText = useLargeText();
+  const clamp = !feature && !largeText;
   return (
     <View style={feature ? styles.feature : styles.card}>
       {feature ? (
@@ -31,12 +35,12 @@ export function Placard({
           {name}
         </AppText>
       ) : (
-        <AppText variant="placard" numberOfLines={2}>
+        <AppText variant="placard" {...(clamp ? { numberOfLines: 2 } : {})}>
           {name}
         </AppText>
       )}
       {scientificName ? (
-        <AppText variant="scientific" tone="textMuted" {...(feature ? {} : { numberOfLines: 1 })}>
+        <AppText variant="scientific" tone="textMuted" {...(clamp ? { numberOfLines: 1 } : {})}>
           {scientificName}
         </AppText>
       ) : null}

@@ -1,5 +1,12 @@
 import type { ReactElement, ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { type Edge, SafeAreaView } from 'react-native-safe-area-context';
 import { palette, space } from '@/shared/theme/tokens';
 import { appRefreshControl } from './AppRefreshControl';
@@ -12,11 +19,17 @@ interface ScreenProps {
   edges?: readonly Edge[];
   refreshing?: boolean;
   onRefresh?: () => void;
-  /** Contenido fijo al pie (acción principal al alcance del pulgar). */
+  /**
+   * Acción principal al pie, al alcance del pulgar. Con poca altura útil (teléfono en horizontal o
+   * texto muy grande) va al final del contenido para no tapar la pantalla.
+   */
   footer?: ReactNode;
 }
 
 const DEFAULT_EDGES: readonly Edge[] = ['left', 'right', 'bottom'];
+
+/** Alto mínimo, medido en texto a tamaño normal, para que el pie fijo no tape el contenido. */
+const MIN_HEIGHT_FOR_FIXED_FOOTER = 600;
 
 export function Screen({
   children,
@@ -26,6 +39,8 @@ export function Screen({
   onRefresh,
   footer,
 }: ScreenProps): ReactElement {
+  const { height, fontScale } = useWindowDimensions();
+  const inlineFooter = scroll && height / fontScale < MIN_HEIGHT_FOR_FIXED_FOOTER;
   return (
     <SafeAreaView edges={edges} style={styles.safe}>
       <KeyboardAvoidingView
@@ -43,11 +58,12 @@ export function Screen({
             refreshControl={onRefresh ? appRefreshControl(refreshing, onRefresh) : undefined}
           >
             {children}
+            {footer && inlineFooter ? <View style={styles.inlineFooter}>{footer}</View> : null}
           </ScrollView>
         ) : (
           <View style={styles.flex}>{children}</View>
         )}
-        {footer ? <View style={styles.footer}>{footer}</View> : null}
+        {footer && !inlineFooter ? <View style={styles.footer}>{footer}</View> : null}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -73,4 +89,5 @@ const styles = StyleSheet.create({
     backgroundColor: palette.wall,
     gap: space.xs,
   },
+  inlineFooter: { gap: space.xs },
 });

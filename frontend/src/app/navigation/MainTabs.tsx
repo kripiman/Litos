@@ -3,6 +3,7 @@ import {
   createBottomTabNavigator,
 } from '@react-navigation/bottom-tabs';
 import { type ReactElement, useMemo } from 'react';
+import { useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AdminHomeScreen } from '@/features/admin/screens/AdminHomeScreen';
 import { useCurrentRole, useProfile } from '@/features/auth';
@@ -27,31 +28,36 @@ function tabOptions(name: keyof MainTabParamList): BottomTabNavigationOptions {
   };
 }
 
+const LABEL_LINE_HEIGHT = 18;
+
 /** Pestañas de la app con sesión. La de administración solo existe para el rol `admin`. */
 export function MainTabs(): ReactElement {
   // Mantiene fresco el rol y la cuota de invitado mientras la app está abierta.
   useProfile();
   const role = useCurrentRole();
   const insets = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
 
-  // Alto fijo con espacio para ícono y etiqueta, más el área segura inferior del teléfono.
+  // La barra de pestañas siempre recibe un alto fijo; aquí crece con el tamaño de texto del sistema
+  // para que la etiqueta no quede cortada. Se suma el área segura inferior del teléfono.
+  const labelGrowth = Math.ceil(LABEL_LINE_HEIGHT * Math.max(0, fontScale - 1));
   const screenOptions = useMemo<BottomTabNavigationOptions>(
     () => ({
       ...headerOptions,
       tabBarActiveTintColor: palette.amber,
       tabBarInactiveTintColor: palette.textMuted,
-      tabBarLabelStyle: { fontSize: 12, lineHeight: 16 },
+      tabBarLabelStyle: { fontSize: 13, lineHeight: LABEL_LINE_HEIGHT },
       tabBarAllowFontScaling: true,
       sceneStyle: { backgroundColor: palette.wall },
       tabBarStyle: {
         backgroundColor: palette.vitrine,
         borderTopColor: palette.line,
-        height: 72 + insets.bottom,
+        height: 74 + labelGrowth + insets.bottom,
         paddingTop: 6,
         paddingBottom: 10 + insets.bottom,
       },
     }),
-    [insets.bottom],
+    [insets.bottom, labelGrowth],
   );
 
   return (
