@@ -10,8 +10,13 @@ import { getSessionToken, type SessionNotice, useSessionStore } from './session.
 /** Activa una sesión nueva: guarda el token y descarta los datos de la sesión anterior. */
 export async function beginSession(token: string, user: User): Promise<void> {
   await saveToken(token);
-  queryClient.clear();
+  await queryClient.cancelQueries();
+  queryClient.getMutationCache().clear();
   useSessionStore.getState().signIn(token, user);
+  // `resetQueries` y no `clear`: un invitado que crea su cuenta sigue en las mismas pantallas
+  // (conserva su id), y con `clear` el perfil o el progreso ya montados seguían mostrando los
+  // datos de invitado. El reinicio borra esos datos y los vuelve a pedir con el token nuevo.
+  void queryClient.resetQueries();
 }
 
 /** Cierra la sesión local. Con `notice` la pantalla de bienvenida explica por qué. */

@@ -33,8 +33,13 @@ export function LoginScreen({ navigation }: RootScreenProps<'Login'>): ReactElem
       AccessibilityInfo.announceForAccessibility('Revisa los campos marcados.');
       return;
     }
-    // Al entrar, la navegación se reinicia con la cuenta nueva (también desde el modal de invitado).
-    login.mutate(parsed.data);
+    // Al entrar con otra cuenta la navegación se reinicia y esta pantalla desaparece sola. Si
+    // sigue montada es porque la cuenta es la misma que ya estaba abierta: se cierra a mano.
+    login.mutate(parsed.data, {
+      onSuccess: () => {
+        if (navigation.canGoBack()) navigation.goBack();
+      },
+    });
   };
 
   return (

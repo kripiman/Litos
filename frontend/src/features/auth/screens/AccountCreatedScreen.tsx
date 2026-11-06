@@ -9,6 +9,7 @@ import { Banner } from '@/shared/ui/Banner';
 import { Button } from '@/shared/ui/Button';
 import { Icon } from '@/shared/ui/Icon';
 import { Screen } from '@/shared/ui/Screen';
+import { useCurrentUser } from '../session.store';
 
 /** Detalle del avance transferido; mientras carga el progreso, un resumen general. */
 function migratedMessage(progress: Progress | undefined): string {
@@ -23,6 +24,7 @@ export function AccountCreatedScreen({
 }: RootScreenProps<'AccountCreated'>): ReactElement {
   const { migrated } = route.params;
   const progress = useProgress();
+  const email = useCurrentUser()?.email;
 
   const goToProgress = (): void => navigation.popTo('Tabs', { screen: 'Progress' });
 
@@ -33,6 +35,7 @@ export function AccountCreatedScreen({
         <AppText variant="title" header align="center">
           Tu cuenta está lista
         </AppText>
+        {email ? <AppText align="center">{`Ya entraste como ${email}.`}</AppText> : null}
         <AppText tone="textMuted" align="center">
           Desde ahora reconoces rocas sin límite y puedes evaluar cada resultado.
         </AppText>

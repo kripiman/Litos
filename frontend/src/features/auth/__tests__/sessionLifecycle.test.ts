@@ -1,8 +1,10 @@
 import { beforeEach, expect, it, jest } from '@jest/globals';
+import { QueryObserver } from '@tanstack/react-query';
 import { z } from 'zod';
 import { apiRequest } from '@/shared/api/client';
-import { useSessionStore } from '../session.store';
-import { connectApiClientToSession } from '../sessionLifecycle';
+import { queryClient } from '@/shared/api/queryClient';
+import { getSessionToken, useSessionStore } from '../session.store';
+import { beginSession, connectApiClientToSession } from '../sessionLifecycle';
 
 jest.mock('@/shared/storage/tokenStorage', () => ({
   readToken: jest.fn(() => Promise.resolve(null)),
@@ -67,4 +69,29 @@ it('un 401 de un token anterior no cierra la sesión nueva', async () => {
     status: 'signedIn',
     token: 'token-cuenta',
   });
+});
+
+async function waitUntil(condition: () => boolean): Promise<void> {
+  for (let attempt = 0; attempt < 50 && !condition(); attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
+it('al crear la cuenta, una pantalla ya abierta deja de mostrar los datos del invitado', async () => {
+  useSessionStore.getState().signIn('token-invitado', { ...user, role: 'guest' });
+  // Hace de pantalla montada (el perfil en su pestaña): su consulta responde con el token usado.
+  const observer = new QueryObserver(queryClient, {
+    queryKey: ['perfil'],
+    queryFn: () => Promise.resolve(getSessionToken()),
+  });
+  const unsubscribe = observer.subscribe(() => undefined);
+  await waitUntil(() => observer.getCurrentResult().data === 'token-invitado');
+  expect(observer.getCurrentResult().data).toBe('token-invitado');
+
+  await beginSession('token-cuenta', user);
+  await waitUntil(() => observer.getCurrentResult().data === 'token-cuenta');
+
+  expect(observer.getCurrentResult().data).toBe('token-cuenta');
+  unsubscribe();
+  queryClient.clear();
 });
