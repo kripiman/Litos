@@ -1,5 +1,5 @@
-import type { ReactElement } from 'react';
-import { StyleSheet, View } from 'react-native';
+import type { ReactElement, Ref } from 'react';
+import { type HostInstance, StyleSheet, View } from 'react-native';
 import { palette, space } from '@/shared/theme/tokens';
 import { AppText } from '@/shared/ui/AppText';
 
@@ -10,6 +10,8 @@ interface PlacardProps {
   category?: string | null | undefined;
   type?: string | null | undefined;
   size?: 'card' | 'feature';
+  /** Para llevar el foco del lector de pantalla al nombre. */
+  nameRef?: Ref<HostInstance> | undefined;
 }
 
 /** Ficha de exhibición: el motivo que identifica a cada roca en toda la app. */
@@ -19,12 +21,15 @@ export function Placard({
   category,
   type,
   size = 'card',
+  nameRef,
 }: PlacardProps): ReactElement {
   const feature = size === 'feature';
   return (
     <View style={feature ? styles.feature : styles.card}>
       {feature ? (
-        <AppText variant="display">{name}</AppText>
+        <AppText variant="display" header ref={nameRef}>
+          {name}
+        </AppText>
       ) : (
         <AppText variant="placard" numberOfLines={2}>
           {name}

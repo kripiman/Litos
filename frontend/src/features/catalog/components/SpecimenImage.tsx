@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { type ReactElement, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { HIDDEN_FROM_READER } from '@/shared/a11y/hidden';
 import { resolveAssetUrl } from '@/shared/lib/assetUrl';
 import { palette, radius, space } from '@/shared/theme/tokens';
 import { AppText } from '@/shared/ui/AppText';
@@ -12,6 +13,8 @@ interface SpecimenImageProps {
   name: string;
   height: number;
   rounded?: boolean;
+  /** Dentro de una tarjeta que ya nombra la roca, la foto no suma una parada al lector. */
+  decorative?: boolean;
 }
 
 /**
@@ -23,13 +26,17 @@ export function SpecimenImage({
   name,
   height,
   rounded = true,
+  decorative = false,
 }: SpecimenImageProps): ReactElement {
   const uri = resolveAssetUrl(path);
   const [failedUri, setFailedUri] = useState<string | null>(null);
   const showPhoto = uri !== null && failedUri !== uri;
 
   return (
-    <View style={[styles.frame, { height }, rounded && styles.rounded]}>
+    <View
+      style={[styles.frame, { height }, rounded && styles.rounded]}
+      {...(decorative ? HIDDEN_FROM_READER : {})}
+    >
       {showPhoto ? (
         <Image
           source={{ uri }}
@@ -37,14 +44,14 @@ export function SpecimenImage({
           contentFit="cover"
           transition={150}
           cachePolicy="memory-disk"
-          accessible
+          accessible={!decorative}
           accessibilityLabel={`Fotografía de ${name}`}
           onError={() => setFailedUri(uri)}
         />
       ) : (
         <View
           style={styles.empty}
-          accessible
+          accessible={!decorative}
           accessibilityLabel={`${name}: sin fotografía disponible`}
         >
           <Icon name="image-off-outline" size={28} color={palette.textMuted} />

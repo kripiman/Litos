@@ -12,6 +12,8 @@ import { Screen } from '@/shared/ui/Screen';
 import { useStartGuest } from '../queries';
 import { type SessionNotice, useSessionStore } from '../session.store';
 
+const TAGLINE = 'Fotografía una roca, descubre qué es y guárdala en tu colección.';
+
 const NOTICES = {
   expired: {
     tone: 'info',
@@ -66,7 +68,7 @@ export function WelcomeScreen({ navigation }: RootScreenProps<'Welcome'>): React
       <View
         style={styles.vitrine}
         accessible
-        accessibilityLabel="Litos, reconocimiento de rocas y minerales"
+        accessibilityLabel={`Litos, del griego lithos, piedra. ${TAGLINE}`}
       >
         <View style={styles.spotlight}>
           <Icon name="pickaxe" size={72} color={palette.amber} />
@@ -77,13 +79,13 @@ export function WelcomeScreen({ navigation }: RootScreenProps<'Welcome'>): React
             del griego lithos, piedra
           </AppText>
           <View style={styles.rule} />
-          <AppText tone="text">
-            Fotografía una roca, descubre qué es y guárdala en tu colección.
-          </AppText>
+          <AppText tone="text">{TAGLINE}</AppText>
         </View>
       </View>
 
-      {notice ? <Banner tone={NOTICES[notice].tone} message={NOTICES[notice].message} /> : null}
+      {notice ? (
+        <Banner tone={NOTICES[notice].tone} message={NOTICES[notice].message} live />
+      ) : null}
       {startGuest.isError ? (
         <Banner
           tone="danger"

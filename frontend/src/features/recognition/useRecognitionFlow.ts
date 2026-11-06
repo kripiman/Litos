@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { AccessibilityInfo } from 'react-native';
 import { useIsGuest, useProfile } from '@/features/auth';
+import { announce } from '@/shared/a11y/announce';
 import { isApiError } from '@/shared/api/ApiError';
-import { describeError } from '@/shared/api/errorMessages';
 import { type ImageSource, useImageSelection } from '@/shared/media/useImageSelection';
 import type { GuestQuota } from '@/shared/model/user';
 import { useRecognizeRock } from './queries';
@@ -50,11 +49,9 @@ export function useRecognitionFlow(
     async (source: ImageSource): Promise<void> => {
       setDeniedSource(null);
       const outcome = await pick(source);
+      // Con la foto lista, la pantalla lleva el foco a la vista previa.
       if (outcome.kind === 'picked') {
         dispatch({ type: 'picked', image: outcome.image });
-        AccessibilityInfo.announceForAccessibility(
-          'Foto lista. Revisa la vista previa antes de analizar.',
-        );
       } else if (outcome.kind === 'denied') {
         setDeniedSource(outcome.source);
       }
@@ -67,7 +64,7 @@ export function useRecognitionFlow(
     const controller = new AbortController();
     abortRef.current = controller;
     dispatch({ type: 'started' });
-    AccessibilityInfo.announceForAccessibility('Analizando la roca.');
+    announce('Analizando la roca.');
     try {
       const result = await recognize.mutateAsync({ image: flow.image, signal: controller.signal });
       dispatch({ type: 'finished' });
@@ -77,8 +74,8 @@ export function useRecognitionFlow(
         dispatch({ type: 'cancelled' });
         return;
       }
+      // El error lo lee el aviso de la pantalla.
       dispatch({ type: 'failed', error });
-      AccessibilityInfo.announceForAccessibility(describeError(error));
     } finally {
       abortRef.current = null;
     }

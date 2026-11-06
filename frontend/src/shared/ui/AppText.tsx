@@ -1,5 +1,5 @@
-import type { ReactElement, ReactNode } from 'react';
-import { StyleSheet, Text, type TextProps } from 'react-native';
+import type { ReactElement, ReactNode, Ref } from 'react';
+import { type HostInstance, StyleSheet, Text, type TextProps } from 'react-native';
 import { fontFamily, type PaletteColor, palette, typeScale } from '@/shared/theme/tokens';
 
 export type TextVariant =
@@ -25,6 +25,7 @@ interface AppTextProps extends Omit<TextProps, 'children'> {
   /** Marca el texto como encabezado para lectores de pantalla. */
   header?: boolean;
   align?: 'left' | 'center';
+  ref?: Ref<HostInstance> | undefined;
 }
 
 export function AppText({
@@ -34,11 +35,13 @@ export function AppText({
   header = false,
   align = 'left',
   style,
+  ref,
   ...rest
 }: AppTextProps): ReactElement {
   return (
     <Text
       {...rest}
+      ref={ref}
       accessibilityRole={header ? 'header' : rest.accessibilityRole}
       style={[styles[variant], { color: palette[tone], textAlign: align }, style]}
     >

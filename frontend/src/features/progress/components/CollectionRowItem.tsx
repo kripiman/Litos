@@ -31,7 +31,7 @@ function CollectionRowItemBase({
     >
       <View style={styles.thumb}>
         {discovered ? (
-          <SpecimenImage path={row.thumbnail} name={row.name} height={64} />
+          <SpecimenImage path={row.thumbnail} name={row.name} height={64} decorative />
         ) : (
           <View style={styles.lockedThumb}>
             <Icon name="lock-outline" size={22} color={palette.textMuted} />

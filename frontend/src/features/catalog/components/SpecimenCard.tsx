@@ -26,6 +26,7 @@ function SpecimenCardBase({ specimen, onOpen }: SpecimenCardProps): ReactElement
         name={specimen.name_es}
         height={128}
         rounded={false}
+        decorative
       />
       <Placard
         name={specimen.name_es}

@@ -8,6 +8,7 @@ import {
   useProfile,
   useSignOut,
 } from '@/features/auth';
+import { HIDDEN_FROM_READER } from '@/shared/a11y/hidden';
 import { describeError } from '@/shared/api/errorMessages';
 import { formatDate } from '@/shared/lib/format';
 import { displayNameOf, GUEST_RECOGNITION_LIMIT, ROLE_LABELS } from '@/shared/model/user';
@@ -47,7 +48,7 @@ function Identity({ user }: { user: Profile }): ReactElement {
   const name = displayNameOf(user);
   return (
     <View style={styles.identity}>
-      <View style={styles.avatar} accessible={false}>
+      <View style={styles.avatar} {...HIDDEN_FROM_READER}>
         <AppText variant="title" tone="onAmber">
           {name.charAt(0).toUpperCase()}
         </AppText>

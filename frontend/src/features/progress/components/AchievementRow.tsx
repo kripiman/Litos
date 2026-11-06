@@ -14,9 +14,20 @@ function AchievementRowBase({ achievement }: { achievement: Achievement }): Reac
   const status = unlocked
     ? `Desbloqueado el ${formatDate(achievement.unlocked_at)}`
     : `Bloqueado. Avance: ${progress} de ${achievement.required_count}`;
+  const condition = conditionSentence(achievement.condition_type, achievement.required_count);
+  // Una sola parada para el lector de pantalla, en el orden en que se ve.
+  const spoken = [
+    achievement.title,
+    `${achievement.xp_reward} XP`,
+    achievement.description,
+    condition,
+    status,
+  ]
+    .filter(Boolean)
+    .join('. ');
 
   return (
-    <View style={[styles.row, unlocked && styles.unlocked]}>
+    <View style={[styles.row, unlocked && styles.unlocked]} accessible accessibilityLabel={spoken}>
       <View style={[styles.badge, unlocked && styles.badgeUnlocked]}>
         <Icon
           name={unlocked ? conditionIcon(achievement.condition_type) : 'lock-outline'}
@@ -38,7 +49,7 @@ function AchievementRowBase({ achievement }: { achievement: Achievement }): Reac
           <AppText variant="small">{achievement.description}</AppText>
         ) : null}
         <AppText variant="caption" tone="textMuted">
-          {conditionSentence(achievement.condition_type, achievement.required_count)}
+          {condition}
         </AppText>
         <View style={styles.status}>
           <Icon

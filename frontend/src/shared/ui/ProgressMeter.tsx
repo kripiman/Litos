@@ -22,6 +22,7 @@ export function ProgressMeter({
   return (
     <View
       style={styles.track}
+      accessible
       accessibilityRole="progressbar"
       accessibilityLabel={label}
       accessibilityValue={{ min: 0, max: safeMax, now: clamped, text: `${clamped} de ${max}` }}

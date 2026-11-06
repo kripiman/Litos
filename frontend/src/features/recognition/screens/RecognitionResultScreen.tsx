@@ -1,8 +1,9 @@
-import { type ReactElement, useEffect, useRef } from 'react';
-import { Animated, Platform, StyleSheet, View } from 'react-native';
+import { type ReactElement, type RefObject, useEffect, useRef } from 'react';
+import { Animated, type HostInstance, Platform, StyleSheet, View } from 'react-native';
 import type { RootScreenProps } from '@/app/navigation/types';
 import { useIsGuest } from '@/features/auth';
 import { SpecimenPlacard } from '@/features/catalog';
+import { focusElement } from '@/shared/a11y/announce';
 import { useReducedMotion } from '@/shared/hooks/useReducedMotion';
 import { pluralize } from '@/shared/lib/format';
 import { palette, radius, space } from '@/shared/theme/tokens';
@@ -46,6 +47,28 @@ function useReveal(): {
   };
 }
 
+/**
+ * Al terminar la transición, el foco del lector de pantalla va al resultado y no al botón de
+ * volver. La pausa deja que VoiceOver termine de anunciar la pantalla nueva antes de moverlo.
+ */
+function useFocusOnArrival(
+  navigation: RootScreenProps<'RecognitionResult'>['navigation'],
+): RefObject<HostInstance | null> {
+  const target = useRef<HostInstance>(null);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const unsubscribe = navigation.addListener('transitionEnd', (event) => {
+      if (event.data.closing) return;
+      timer = setTimeout(() => focusElement(target.current), 300);
+    });
+    return () => {
+      unsubscribe();
+      clearTimeout(timer);
+    };
+  }, [navigation]);
+  return target;
+}
+
 function DiscoveryBanner({
   discovery,
 }: {
@@ -53,8 +76,10 @@ function DiscoveryBanner({
 }): ReactElement {
   if (discovery.is_new_discovery) {
     return (
+      // Se lee al recorrer el resultado: un anuncio aquí se cortaría con el foco que llega a la roca.
       <Banner
         tone="success"
+        live={false}
         title="Nueva en tu colección"
         message="Es la primera vez que la reconoces. Ya aparece en tu colección."
       />
@@ -77,6 +102,7 @@ export function RecognitionResultScreen({
   const result = useRecognitionResult(analysisId);
   const isGuest = useIsGuest();
   const reveal = useReveal();
+  const arrival = useFocusOnArrival(navigation);
 
   if (!result.data) {
     return (
@@ -137,12 +163,11 @@ export function RecognitionResultScreen({
             styles.reveal,
             { opacity: reveal.opacity, transform: [{ translateY: reveal.translateY }] },
           ]}
-          accessibilityLiveRegion="polite"
         >
           <AppText variant="small" tone="amber">
             Identificamos esta roca
           </AppText>
-          <SpecimenPlacard specimen={specimen} />
+          <SpecimenPlacard specimen={specimen} nameRef={arrival} />
           <ConfidenceLine value={data.confidence} />
         </Animated.View>
       ) : (
@@ -152,6 +177,7 @@ export function RecognitionResultScreen({
           message="La foto se analizó, pero no coincide con ninguna roca del catálogo. Prueba con otra foto más cercana y con mejor luz."
           actionLabel="Intentar con otra foto"
           onAction={recognizeAnother}
+          titleRef={arrival}
         />
       )}
 
@@ -160,7 +186,18 @@ export function RecognitionResultScreen({
       {data.unlocked_achievements.length > 0 ? (
         <Section title="Logros desbloqueados">
           {data.unlocked_achievements.map((achievement) => (
-            <View key={achievement.id} style={styles.achievement}>
+            <View
+              key={achievement.id}
+              style={styles.achievement}
+              accessible
+              accessibilityLabel={[
+                achievement.title,
+                achievement.description,
+                `${achievement.xp_reward} XP`,
+              ]
+                .filter(Boolean)
+                .join('. ')}
+            >
               <Icon name="trophy-outline" size={22} color={palette.amber} />
               <View style={styles.flex}>
                 <AppText variant="bodyStrong">{achievement.title}</AppText>

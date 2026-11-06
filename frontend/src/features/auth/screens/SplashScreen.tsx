@@ -8,6 +8,7 @@ export function SplashScreen(): ReactElement {
   return (
     <View
       style={styles.container}
+      accessible
       accessibilityRole="progressbar"
       accessibilityLabel="Abriendo Litos"
     >

@@ -1,5 +1,5 @@
-import { type ReactElement, useEffect } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { type ReactElement, type Ref, useEffect } from 'react';
+import { ActivityIndicator, type HostInstance, StyleSheet, View } from 'react-native';
 import { announce } from '@/shared/a11y/announce';
 import { describeError } from '@/shared/api/errorMessages';
 import { palette, space } from '@/shared/theme/tokens';
@@ -14,7 +14,12 @@ interface LoadingStateProps {
 
 export function LoadingState({ label }: LoadingStateProps): ReactElement {
   return (
-    <View style={styles.container} accessibilityRole="progressbar" accessibilityLabel={label}>
+    <View
+      style={styles.container}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={label}
+    >
       <ActivityIndicator color={palette.amber} size="large" />
       <AppText tone="textMuted" align="center">
         {label}
@@ -29,6 +34,8 @@ export interface EmptyStateProps {
   message: string;
   actionLabel?: string;
   onAction?: () => void;
+  /** Para llevar el foco del lector de pantalla al título. */
+  titleRef?: Ref<HostInstance> | undefined;
 }
 
 export function EmptyState({
@@ -37,11 +44,12 @@ export function EmptyState({
   message,
   actionLabel,
   onAction,
+  titleRef,
 }: EmptyStateProps): ReactElement {
   return (
     <View style={styles.container}>
       <Icon name={icon} size={40} color={palette.textMuted} />
-      <AppText variant="heading" align="center" header>
+      <AppText variant="heading" align="center" header ref={titleRef}>
         {title}
       </AppText>
       <AppText tone="textMuted" align="center" style={styles.message}>
