@@ -116,6 +116,7 @@ frontend/
     │   ├── profile/         # Perfil, edición y cierre de sesión
     │   └── admin/           # Panel, usuarios, rocas, tipos y categorías, logros, supervisión
     └── shared/
+        ├── a11y/            # Anuncios y foco del lector de pantalla, ocultar textos repetidos
         ├── api/             # Cliente HTTP validado con Zod, errores en español, caché, listas paginadas
         ├── config/          # Dirección del backend y tiempos máximos
         ├── media/           # Selección y preparación de fotos (nativo y web)
@@ -227,16 +228,21 @@ La dirección visual completa está en [`DESIGN.md`](DESIGN.md). Estas son las d
   - logros con candado o check y la palabra "Bloqueado" o "Desbloqueado";
   - chips seleccionados con un check;
   - errores con un ícono de alerta y un mensaje.
-- **Lectores de pantalla.**
-  - Botones, chips (`radio`), pestañas (`tab`), interruptores y barras de progreso con `accessibilityRole`, etiqueta y estado (`selected`, `checked`, `disabled`, `busy`).
-  - Títulos marcados como encabezado.
-  - Íconos decorativos ocultos.
-  - Errores y confirmaciones anunciados con `accessibilityLiveRegion` y `announceForAccessibility`.
+- **Lectores de pantalla (TalkBack y VoiceOver).**
+  - Botones, chips (`radio`), pestañas (`tab`), interruptores (`switch`) y barras de progreso con `accessibilityRole`, etiqueta y estado (`selected`, `checked`, `disabled`, `busy`).
+  - Títulos marcados como encabezado. Íconos y textos repetidos, ocultos al lector.
+  - Errores y confirmaciones anunciados con `announce()` (`src/shared/a11y`), que funciona en Android y en iOS. `accessibilityLiveRegion` solo existe en Android, así que no se usa.
+  - En un formulario con errores, el foco va al primer campo marcado y el lector lee su nombre junto con el error ("Correo. Error: …").
+  - Reconocer se puede usar sin mirar la pantalla: al elegir la foto, el foco pasa a la vista previa ("Foto elegida, lista para analizar") y, en el resultado, al nombre de la roca identificada.
+  - Cada logro, la confianza de un resultado y cada fila con interruptor se leen en una sola parada.
+  - En iOS, Login y Registro (que se abren como modal) tienen un botón "Cancelar"; sin él solo se cerraban deslizando hacia abajo.
 - **Diseño móvil.**
-  - Objetivos táctiles de al menos 48 dp.
+  - Objetivos táctiles de al menos 48 dp, chips y pestañas incluidos; en un interruptor se puede tocar toda la fila.
   - Formularios dentro de `KeyboardAvoidingView` y `ScrollView`, que no quedan bajo el teclado; "Siguiente" en el teclado pasa al campo siguiente.
   - Áreas seguras en todas las pantallas y en la barra de pestañas.
-  - Texto que respeta el tamaño de letra del sistema.
+  - Funciona en vertical y en horizontal. Con poca altura útil (teléfono en horizontal o texto muy grande), los botones del pie pasan al final del contenido para no taparlo.
+  - Texto que respeta el tamaño de letra del sistema. Con texto grande, el catálogo pasa a una columna, los nombres no se recortan y la barra de pestañas crece.
+  - Foco visible para quien usa teclado externo o acceso por interruptor.
   - Contenido con ancho máximo en pantallas grandes.
 - **Coherencia.** Las mismas pestañas para todos los roles (más Admin), el mismo patrón de listas y formularios en toda la app, y la ficha de exhibición repetida dondequiera que aparece una roca.
 
@@ -255,7 +261,6 @@ Se tomaron de la versión web en una ventana de 390 × 844 con datos de prueba. 
 
 ## Limitaciones conocidas
 
-- **Fotos del catálogo inicial.** Las 12 rocas sembradas apuntan a imágenes que el backend no incluye, así que el catálogo muestra "Sin fotografía". Un administrador puede subir la foto de cada roca desde **Admin > Rocas**.
 - **Fin de la sesión de invitado.** Un invitado no puede volver a entrar a su sesión: si cierra la sesión o el token vence (30 días), el avance se pierde. El avance solo se transfiere al **crear** una cuenta, no al iniciar sesión en una existente.
 - **Tiempo de reconocimiento.** Con la API GeoDex tarda entre 6 y 30 segundos. Sin su clave en el backend, se usa el clasificador local y la respuesta es inmediata.
 - **Detección de fotos que no son rocas.** El rechazo `422` del backend se basa sobre todo en el nombre del archivo. La app envía un nombre neutro (`roca_<fecha>.jpg`) para no gatillarlo por error.
@@ -265,5 +270,13 @@ Se tomaron de la versión web en una ventana de 390 × 844 con datos de prueba. 
   - El token vive en memoria, por lo que la sesión termina al recargar.
   - No hay cámara.
   - El botón "atrás" se anuncia en inglés, porque esa etiqueta la genera la librería de navegación en web; en Android e iOS el botón es nativo.
-- **Lint de accesibilidad.** El plugin de lint de accesibilidad para React Native no soporta ESLint 10, así que no se usa. La accesibilidad se asegura en los componentes compartidos, que siempre definen rol, etiqueta y estado, y en las pruebas, que buscan elementos por rol y etiqueta.
+  - react-native-web no traduce `accessibilityState`, así que en web los chips, pestañas e interruptores no exponen si están marcados. En Android e iOS sí.
+- **Tamaño de letra extremo.** Con el texto del sistema al máximo, una etiqueta larga de la barra de pestañas ("Reconocer") puede cortarse. El lector de pantalla la lee completa.
+- **Lint de accesibilidad.** El plugin de React Native no soporta ESLint 10. En su lugar, `eslint.config.mjs` usa `no-restricted-syntax` para rechazar:
+  - un `Pressable` sin `accessibilityRole`;
+  - `accessibilityLiveRegion`;
+  - `allowFontScaling={false}` y `maxFontSizeMultiplier`;
+  - `aria-invalid`.
+
+  Las pruebas de los componentes compartidos revisan rol, nombre, estado y anuncios.
 - **Fuera de alcance.** Los cuestionarios (`/quiz`) y el refinamiento de un reconocimiento (`/analysis/:id/refine`) existen en el backend, pero no forman parte de esta app.
