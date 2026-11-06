@@ -143,6 +143,7 @@ Se cargan desde [`src/database/seeders.js`](src/database/seeders.js) y son idemp
 * **Categorías**: `mineral`, `igneous_rock`, `sedimentary_rock`, `metamorphic_rock`.
 * **Tipos**: `silicato`, `oxido`, `sulfuro`, `carbonato`.
 * **Catálogo**: 12 especímenes, cada uno asociado a una categoría y un tipo.
+* **Fotos del catálogo**: las de los 12 especímenes vienen en [`src/database/seed_data/images/`](src/database/seed_data/images/) y en cada arranque se copian a `SPECIMEN_UPLOAD_DIR`. Solo se copian las que faltan y siguen en uso: nunca se sobrescribe un archivo existente ni vuelve una foto que un administrador reemplazó. Una base creada antes de que existieran las recibe con solo reiniciar el servidor.
 * **Logros**: seis logros automáticos con su regla de desbloqueo.
 * **Cuestionario** de ejemplo.
 
@@ -402,6 +403,7 @@ backend/
 │   ├── controllers/           # Controladores HTTP (auth, user, rock, taxonomy, analysis, collection, achievement, feedback, quiz, event, admin)
 │   ├── database/
 │   │   ├── migrations/        # Migraciones de sequelize-cli
+│   │   ├── seed_data/         # Datos iniciales; images/ guarda las fotos del catálogo y sus créditos
 │   │   ├── init.js            # Creación del esquema y carga inicial (db:init, db:reset, db:seed)
 │   │   └── seeders.js         # Datos iniciales idempotentes
 │   ├── middlewares/           # Autenticación y autorización por rol, validación, carga de archivos, cuota de invitados y errores
@@ -450,7 +452,7 @@ Las pruebas (Jest + Supertest) son herméticas: cada archivo usa su propia base 
 | [`tests/login_limit.test.js`](tests/login_limit.test.js) | Límite de intentos de login: bloqueo, `Retry-After`, reinicio al ingresar, intentos simultáneos, memoria acotada, cuentas inexistentes y dirección del cliente (`TRUST_PROXY`). |
 | [`tests/duplicate_limit.test.js`](tests/duplicate_limit.test.js) | Límite de respuestas `409` en el registro y el perfil: bloqueo, `Retry-After`, contador compartido entre rutas, invitados, intentos simultáneos y fin del bloqueo. |
 | [`tests/analysis_photo.test.js`](tests/analysis_photo.test.js) | Fotos privadas: solo el dueño y los administradores, archivos ausentes o ilegibles, referencias fuera de la carpeta y carpetas servidas como archivos estáticos. |
-| [`tests/seeders.test.js`](tests/seeders.test.js), [`tests/migrations.test.js`](tests/migrations.test.js), [`tests/database.test.js`](tests/database.test.js) | Datos iniciales, administrador sembrado, migraciones, detección de esquemas desactualizados y la confirmación `--yes` de `db:reset` en producción. |
+| [`tests/seeders.test.js`](tests/seeders.test.js), [`tests/migrations.test.js`](tests/migrations.test.js), [`tests/database.test.js`](tests/database.test.js) | Datos iniciales y fotos del catálogo, administrador sembrado, migraciones, detección de esquemas desactualizados y la confirmación `--yes` de `db:reset` en producción. |
 | [`tests/security.test.js`](tests/security.test.js), [`tests/config.test.js`](tests/config.test.js) | Cuerpos vacíos o mal formados, errores sin detalles internos, cabeceras, secretos y configuración. |
 | [`tests/catalog.test.js`](tests/catalog.test.js), [`tests/quiz.test.js`](tests/quiz.test.js), [`tests/event.test.js`](tests/event.test.js) | Catálogo público, cuestionarios y telemetría. |
 
@@ -484,3 +486,5 @@ Para quien consuma la API desde la aplicación móvil:
 ### Licencia
 
 Este proyecto está licenciado bajo los términos de la licencia **GNU Affero General Public License v3.0 o posterior** (ver el campo `license` de [`package.json`](package.json)).
+
+Las fotos de [`src/database/seed_data/images/`](src/database/seed_data/images/) no están bajo esa licencia: son de James St. John, publicadas en Wikimedia Commons con licencia [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). El autor, el original y los cambios de cada una están en [`CREDITS.md`](src/database/seed_data/images/CREDITS.md).

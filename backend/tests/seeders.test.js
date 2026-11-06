@@ -1,8 +1,11 @@
+const fs = require('fs');
+const path = require('path');
 const request = require('supertest');
 const env = require('../src/config/env');
 const logger = require('../src/utils/logger');
 const { seedData } = require('../src/database/seeders');
 const { QUIZ_QUESTION_SEEDS } = require('../src/database/seed_data/quiz');
+const { SPECIMEN_SEEDS } = require('../src/database/seed_data/specimens');
 const {
   User, UserPreference, Role, Category, Type, Specimen, Achievement, Quiz, QuizQuestion
 } = require('../src/models');
@@ -109,6 +112,73 @@ describe('Reference data', () => {
     expect(await Type.findByPk(2)).toBeNull(); // not resurrected
     expect(await Type.count({ where: { name: 'oxido' }, paranoid: false })).toBe(1);
     await Type.restore({ where: { id: 2 } });
+  });
+});
+
+describe('Catalog pictures', () => {
+  const seedImages = path.join(__dirname, '..', 'src', 'database', 'seed_data', 'images');
+  const stored = (name) => path.join(env.SPECIMEN_UPLOAD_DIR, name);
+  const imageNames = SPECIMEN_SEEDS.flatMap((seed) => [seed.thumbnail_url, seed.full_image_url].map((url) => path.basename(url)));
+
+  test('every seeded specimen has its pictures in the repository', () => {
+    expect(imageNames).toHaveLength(24);
+    imageNames.forEach((name) => {
+      expect(fs.existsSync(path.join(seedImages, name))).toBe(true);
+    });
+  });
+
+  test('are copied where the catalog is served from', async () => {
+    imageNames.forEach((name) => {
+      expect(fs.existsSync(stored(name))).toBe(true);
+    });
+
+    const res = await request(app).get('/uploads/specimens/quartz_thumb.jpg').expect(200);
+    expect(res.headers['content-type']).toBe('image/jpeg');
+  });
+
+  test('a picture already on disk is never overwritten', async () => {
+    const original = fs.readFileSync(stored('granite_full.jpg'));
+    fs.writeFileSync(stored('granite_full.jpg'), 'a picture of my own');
+    try {
+      await seedData();
+      expect(fs.readFileSync(stored('granite_full.jpg'), 'utf8')).toBe('a picture of my own');
+    } finally {
+      fs.writeFileSync(stored('granite_full.jpg'), original);
+    }
+  });
+
+  test('a missing picture comes back, but not one an administrator replaced', async () => {
+    fs.rmSync(stored('basalt_full.jpg'));
+    fs.rmSync(stored('pyrite_full.jpg'));
+    fs.rmSync(stored('pyrite_thumb.jpg'));
+    const pyrite = await Specimen.findByPk('pyrite');
+    const seeded = { thumbnail_url: pyrite.thumbnail_url, full_image_url: pyrite.full_image_url };
+    await pyrite.update({ thumbnail_url: 'https://example.com/pyrite.jpg', full_image_url: 'https://example.com/pyrite.jpg' });
+
+    try {
+      await seedData();
+      expect(fs.existsSync(stored('basalt_full.jpg'))).toBe(true);
+      expect(fs.existsSync(stored('pyrite_full.jpg'))).toBe(false);
+      expect(fs.existsSync(stored('pyrite_thumb.jpg'))).toBe(false);
+    } finally {
+      await pyrite.update(seeded);
+      await seedData();
+    }
+  });
+
+  test('a picture that cannot be copied is reported and the start goes on', async () => {
+    const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+    const copy = jest.spyOn(fs.promises, 'copyFile').mockRejectedValue(Object.assign(new Error('read-only'), { code: 'EROFS' }));
+    fs.rmSync(stored('slate_thumb.jpg'));
+    try {
+      await expect(seedData()).resolves.not.toThrow();
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('catalog pictures could not be copied'));
+    } finally {
+      copy.mockRestore();
+      warn.mockRestore();
+      await seedData();
+    }
+    expect(fs.existsSync(stored('slate_thumb.jpg'))).toBe(true);
   });
 });
 
