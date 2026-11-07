@@ -1,0 +1,40 @@
+{
+  "expo": {
+    "name": "Litos",
+    "slug": "litos",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#12100E",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#12100E",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Litos abre tus fotos solo cuando eliges una imagen de roca para reconocerla.",
+          "cameraPermission": "Litos usa la cámara para fotografiar la roca que quieres reconocer.",
+          "microphonePermission": false
+        }
+      ],
+      "expo-secure-store",
+      "expo-image",
+      "expo-font",
+      "expo-asset"
+    ]
+  }
+}
