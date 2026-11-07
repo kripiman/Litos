@@ -7,7 +7,12 @@ import { describeError } from '@/shared/api/errorMessages';
 import { useFieldFocus } from '@/shared/hooks/useFieldFocus';
 import { conflictFieldErrors, type FieldErrors } from '@/shared/lib/formErrors';
 import { RARITY_LABELS, rarityValues, taxonomyOptions } from '@/shared/lib/labels';
-import { type PickedImage, useImageSelection } from '@/shared/media/useImageSelection';
+import { PickProblemBanner } from '@/shared/media/PickProblemBanner';
+import {
+  type PickedImage,
+  type PickProblem,
+  useImageSelection,
+} from '@/shared/media/useImageSelection';
 import type { Specimen } from '@/shared/model/specimen';
 import { palette, radius, space } from '@/shared/theme/tokens';
 import { Banner } from '@/shared/ui/Banner';
@@ -63,6 +68,7 @@ function RockEditor({ rock, onDone }: EditorProps): ReactElement {
   const isNew = rock === undefined;
   const [form, setForm] = useState<RockFormState>(() => rockFormFrom(rock));
   const [image, setImage] = useState<PickedImage | null>(null);
+  const [pickProblem, setPickProblem] = useState<PickProblem | null>(null);
   const [errors, setErrors] = useState<FieldErrors<RockFormField>>({});
   const categories = useTaxonomy('category');
   const types = useTaxonomy('type');
@@ -81,10 +87,13 @@ function RockEditor({ rock, onDone }: EditorProps): ReactElement {
   const text = (field: TextFieldName) => (value: string) => set(field, value);
 
   const choosePhoto = async (): Promise<void> => {
+    setPickProblem(null);
     const outcome = await pick('library');
     if (outcome.kind === 'picked') {
       setImage(outcome.image);
       setErrors((current) => ({ ...current, image: undefined }));
+    } else if (outcome.kind !== 'cancelled') {
+      setPickProblem(outcome);
     }
   };
 
@@ -158,6 +167,7 @@ function RockEditor({ rock, onDone }: EditorProps): ReactElement {
           onPress={() => void choosePhoto()}
           loading={picking}
         />
+        {pickProblem ? <PickProblemBanner problem={pickProblem} /> : null}
         {errors.image ? <Banner tone="danger" message={errors.image} live={false} /> : null}
       </Section>
 

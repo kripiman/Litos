@@ -2,7 +2,11 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { useIsGuest, useProfile } from '@/features/auth';
 import { announce } from '@/shared/a11y/announce';
 import { isApiError } from '@/shared/api/ApiError';
-import { type ImageSource, useImageSelection } from '@/shared/media/useImageSelection';
+import {
+  type ImageSource,
+  type PickProblem,
+  useImageSelection,
+} from '@/shared/media/useImageSelection';
 import type { GuestQuota } from '@/shared/model/user';
 import { useRecognizeRock } from './queries';
 import { initialFlow, type RecognitionFlow, recognitionReducer } from './recognitionFlow';
@@ -13,8 +17,8 @@ export interface RecognitionController {
   quota: GuestQuota | null;
   /** El backend ya no acepta más reconocimientos de esta sesión de invitado. */
   limitReached: boolean;
-  /** Origen cuyo permiso se negó, para ofrecer abrir los ajustes. */
-  deniedSource: ImageSource | null;
+  /** Por qué no se obtuvo la última foto pedida: permiso negado o selector que falló. */
+  pickProblem: PickProblem | null;
   picking: boolean;
   choose: (source: ImageSource) => Promise<void>;
   analyze: () => Promise<void>;
@@ -30,7 +34,7 @@ export function useRecognitionFlow(
   onRecognized: (analysisId: string) => void,
 ): RecognitionController {
   const [flow, dispatch] = useReducer(recognitionReducer, initialFlow);
-  const [deniedSource, setDeniedSource] = useState<ImageSource | null>(null);
+  const [pickProblem, setPickProblem] = useState<PickProblem | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const { pick, picking } = useImageSelection();
   const recognize = useRecognizeRock();
@@ -47,13 +51,13 @@ export function useRecognitionFlow(
 
   const choose = useCallback(
     async (source: ImageSource): Promise<void> => {
-      setDeniedSource(null);
+      setPickProblem(null);
       const outcome = await pick(source);
       // Con la foto lista, la pantalla lleva el foco a la vista previa.
       if (outcome.kind === 'picked') {
         dispatch({ type: 'picked', image: outcome.image });
-      } else if (outcome.kind === 'denied') {
-        setDeniedSource(outcome.source);
+      } else if (outcome.kind !== 'cancelled') {
+        setPickProblem(outcome);
       }
     },
     [pick],
@@ -84,5 +88,5 @@ export function useRecognitionFlow(
   const cancel = useCallback(() => abortRef.current?.abort(), []);
   const clear = useCallback(() => dispatch({ type: 'cleared' }), []);
 
-  return { flow, quota, limitReached, deniedSource, picking, choose, analyze, cancel, clear };
+  return { flow, quota, limitReached, pickProblem, picking, choose, analyze, cancel, clear };
 }

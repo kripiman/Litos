@@ -1,10 +1,11 @@
 import { Image } from 'expo-image';
 import { type ComponentRef, type ReactElement, useEffect, useRef } from 'react';
-import { ActivityIndicator, Linking, Platform, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import type { TabScreenProps } from '@/app/navigation/types';
 import { GuestUpgradeBanner } from '@/features/auth';
 import { focusElement } from '@/shared/a11y/announce';
 import { describeError } from '@/shared/api/errorMessages';
+import { PickProblemBanner } from '@/shared/media/PickProblemBanner';
 import { GUEST_RECOGNITION_LIMIT } from '@/shared/model/user';
 import { palette, radius, space } from '@/shared/theme/tokens';
 import { AppText } from '@/shared/ui/AppText';
@@ -78,7 +79,7 @@ export function RecognizeScreen({ navigation }: TabScreenProps<'Recognize'>): Re
   const recognition = useRecognitionFlow((analysisId) =>
     navigation.navigate('RecognitionResult', { analysisId }),
   );
-  const { flow, quota, limitReached, deniedSource } = recognition;
+  const { flow, quota, limitReached, pickProblem } = recognition;
   const preview = useRef<ComponentRef<typeof View>>(null);
 
   // Al volver de la cámara o la galería, el botón que se tocó ya no existe: el foco del lector de
@@ -145,23 +146,7 @@ export function RecognizeScreen({ navigation }: TabScreenProps<'Recognize'>): Re
         </>
       )}
 
-      {deniedSource ? (
-        <Banner
-          tone="danger"
-          title={
-            deniedSource === 'camera'
-              ? 'Sin permiso para usar la cámara'
-              : 'Sin permiso para abrir tus fotos'
-          }
-          message="Litos necesita ese permiso para obtener la foto. Puedes darlo en los ajustes del teléfono."
-        >
-          <Button
-            label="Abrir ajustes"
-            variant="secondary"
-            onPress={() => void Linking.openSettings()}
-          />
-        </Banner>
-      ) : null}
+      {pickProblem ? <PickProblemBanner problem={pickProblem} /> : null}
 
       {flow.step === 'failed' && !limitReached ? (
         <Banner

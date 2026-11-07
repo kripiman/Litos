@@ -13,7 +13,11 @@ export interface PickedImage {
 export type PickOutcome =
   | { kind: 'picked'; image: PickedImage }
   | { kind: 'cancelled' }
-  | { kind: 'denied'; source: ImageSource };
+  | { kind: 'denied'; source: ImageSource }
+  | { kind: 'failed'; source: ImageSource };
+
+/** Lo que impidió obtener la foto: un permiso negado o un selector que no se pudo abrir. */
+export type PickProblem = Extract<PickOutcome, { kind: 'denied' | 'failed' }>;
 
 const PICKER_OPTIONS: ImagePicker.ImagePickerOptions = {
   mediaTypes: ['images'],
@@ -30,7 +34,10 @@ async function ensurePermission(source: ImageSource): Promise<boolean> {
   return response.granted;
 }
 
-/** Abre la cámara o la galería pidiendo el permiso solo en el momento en que se necesita. */
+/**
+ * Abre la cámara o la galería pidiendo el permiso solo en el momento en que se necesita.
+ * Nunca rechaza: si el selector falla (por ejemplo, un simulador sin cámara) devuelve `failed`.
+ */
 export function useImageSelection(): {
   pick: (source: ImageSource) => Promise<PickOutcome>;
   picking: boolean;
@@ -52,6 +59,8 @@ export function useImageSelection(): {
             image: { uri: asset.uri, width: asset.width, mimeType: asset.mimeType },
           }
         : { kind: 'cancelled' };
+    } catch {
+      return { kind: 'failed', source };
     } finally {
       setPicking(false);
     }

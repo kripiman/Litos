@@ -162,7 +162,7 @@ La navegación combina un stack con pestañas. El stack raíz cambia según el e
 - Ficha con descripción, tipo, categoría, rareza y características: dureza, brillo, color, raya, sistema cristalino, exfoliación, fractura, magnetismo, densidad y fórmula.
 
 **Reconocimiento**
-- Cámara o galería, con el permiso pedido recién al usarlas. Si se niega, hay un botón para abrir los ajustes.
+- Cámara o galería, con el permiso pedido recién al usarlas. Si se niega, hay un botón para abrir los ajustes. Si la cámara o la galería no se pueden abrir, un aviso lo explica y se puede intentar de nuevo.
 - Vista previa antes de enviar, con opción de cambiar la foto.
 - La foto se reduce a 1600 px y se comprime en JPEG antes de subirla.
 - El análisis muestra "Puede tardar hasta 30 segundos" y se puede cancelar. Si falla, la foto se conserva para reintentar.
