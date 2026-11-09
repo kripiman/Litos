@@ -23,7 +23,7 @@ Sistema para reconocer rocas y minerales desde el teléfono. El repositorio tien
    cp .env.example .env    # EXPO_PUBLIC_API_URL=http://<IP-del-PC>:8080
    npm start               # escanea el QR con Expo Go
    ```
-   El teléfono y el PC deben estar en la misma red Wi-Fi. `localhost` en el teléfono apunta al propio teléfono; en el emulador de Android se usa `http://10.0.2.2:8080`.
+   El teléfono y el PC deben estar en la misma red Wi-Fi, y el firewall del PC debe dejar pasar los puertos 8081 (Metro) y 8080 (backend); si Expo Go no descarga la app, revisa [la sección del firewall](frontend/README.md#instalación-y-ejecución). `localhost` en el teléfono apunta al propio teléfono; en el emulador de Android se usa `http://10.0.2.2:8080`.
 
 Cada carpeta tiene sus propias dependencias, pruebas y README: `npm test` en `backend/` corre las pruebas de la API y `npm run check` en `frontend/` revisa tipos, lint y pruebas de la app.
 

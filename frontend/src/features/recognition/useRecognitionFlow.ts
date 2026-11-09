@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { useIsGuest, useProfile } from '@/features/auth';
-import { announce } from '@/shared/a11y/announce';
 import { isApiError } from '@/shared/api/ApiError';
 import {
   type ImageSource,
@@ -67,8 +66,8 @@ export function useRecognitionFlow(
     if (flow.step !== 'ready' && flow.step !== 'failed') return;
     const controller = new AbortController();
     abortRef.current = controller;
+    // Sin anuncio: la pantalla lleva el foco a la foto, cuya etiqueta ya lo dice.
     dispatch({ type: 'started' });
-    announce('Analizando la roca.');
     try {
       const result = await recognize.mutateAsync({ image: flow.image, signal: controller.signal });
       dispatch({ type: 'finished' });

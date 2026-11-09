@@ -66,7 +66,11 @@ Requisitos:
    ```bash
    npm start          # muestra un código QR
    ```
-   - **Teléfono:** escanea el QR con Expo Go. El teléfono y el PC deben estar en la misma red, y el firewall del PC debe permitir el puerto 8080.
+   - **Teléfono:** escanea el QR con Expo Go. El teléfono y el PC deben estar en la misma red, y el firewall del PC debe permitir dos puertos: 8081 (Metro, que entrega la app) y 8080 (el backend). Si Expo Go muestra `java.io.IOException: Failed to download remote update`, casi siempre es el firewall bloqueando el 8081. En Linux con UFW:
+     ```bash
+     sudo ufw allow from 192.168.1.0/24 to any port 8080,8081 proto tcp
+     ```
+     Cambia `192.168.1.0/24` por tu red. Para comprobarlo, abre `http://<IP-del-PC>:8081/status` en el navegador del teléfono: debe decir `packager-status:running`.
    - **Emulador de Android:** presiona `a`.
    - **Navegador:** presiona `w` o usa `npm run web`. Es solo una vista para desarrollo: no hay cámara (sí galería) y la sesión termina al recargar la página.
 
@@ -230,10 +234,14 @@ La dirección visual completa está en [`DESIGN.md`](DESIGN.md). Estas son las d
   - errores con un ícono de alerta y un mensaje.
 - **Lectores de pantalla (TalkBack y VoiceOver).**
   - Botones, chips (`radio`), pestañas (`tab`), interruptores (`switch`) y barras de progreso con `accessibilityRole`, etiqueta y estado (`selected`, `checked`, `disabled`, `busy`).
-  - Títulos marcados como encabezado. Íconos y textos repetidos, ocultos al lector.
+  - Títulos marcados como encabezado, incluido "Litos" en la bienvenida, para que la navegación por títulos empiece ahí. Íconos y textos repetidos, ocultos al lector.
   - Errores y confirmaciones anunciados con `announce()` (`src/shared/a11y`), que funciona en Android y en iOS. `accessibilityLiveRegion` solo existe en Android, así que no se usa.
   - En un formulario con errores, el foco va al primer campo marcado y el lector lee su nombre junto con el error ("Correo. Error: …").
-  - Reconocer se puede usar sin mirar la pantalla: al elegir la foto, el foco pasa a la vista previa ("Foto elegida, lista para analizar") y, en el resultado, al nombre de la roca identificada.
+  - Reconocer se puede usar sin mirar la pantalla. El foco acompaña cada paso: al elegir la foto va a la vista previa ("Foto elegida, lista para analizar"), al analizar se queda en ella ("Analizando la roca. Suele tardar menos de 30 segundos."), si el análisis falla pasa al mensaje de error y en el resultado llega al nombre de la roca.
+  - Durante el análisis, el lector avisa cada 10 segundos ("Seguimos analizando la roca."). Con GeoDex la espera puede pasar los 30 segundos y, sin aviso, parece que la app se colgó. Los avisos solo suenan con la pestaña Reconocer a la vista; si el análisis falla en otra pestaña, al volver el foco va al error.
+  - En cada cambio de paso se mueve el foco o se anuncia, nunca las dos cosas: en Android, si coinciden, una corta a la otra.
+  - Bajo 40 % de confianza (donde empieza el rango intermedio del backend) se agrega "Confianza baja: el resultado podría estar equivocado." y el lector lo lee junto al porcentaje.
+  - Los consejos para la foto se pueden seguir sin ver la pantalla: la roca sola sobre una mesa, los codos apoyados con el teléfono a unos 20 cm, luz de día y sin flash.
   - Cada logro, la confianza de un resultado y cada fila con interruptor se leen en una sola parada.
   - En iOS, Login y Registro (que se abren como modal) tienen un botón "Cancelar"; sin él solo se cerraban deslizando hacia abajo.
 - **Diseño móvil.**
@@ -245,6 +253,27 @@ La dirección visual completa está en [`DESIGN.md`](DESIGN.md). Estas son las d
   - Foco visible para quien usa teclado externo o acceso por interruptor.
   - Contenido con ancho máximo en pantallas grandes.
 - **Coherencia.** Las mismas pestañas para todos los roles (más Admin), el mismo patrón de listas y formularios en toda la app, y la ficha de exhibición repetida dondequiera que aparece una roca.
+
+### Probar con TalkBack
+
+Expo Go usa los componentes nativos, así que TalkBack se comporta igual que en una compilación propia.
+
+1. En Ajustes → Accesibilidad → TalkBack, activa el atajo: mantener las dos teclas de volumen 3 segundos enciende y apaga TalkBack.
+2. Abre la app en Expo Go con TalkBack apagado (escanear el QR con TalkBack es incómodo) y enciéndelo ya dentro.
+3. En la configuración de TalkBack → Configuración avanzada → Configuración para desarrolladores, activa "Mostrar salida de voz". Así se ve en pantalla lo que se lee.
+4. Recorre la app deslizando a la derecha (siguiente elemento) y activa con doble toque. Lo que debería oírse:
+
+| Dónde | Qué se oye |
+|---|---|
+| Bienvenida | "Litos, del griego lithos, piedra, encabezado" como primera parada |
+| Login vacío → Iniciar sesión | El foco salta a "Correo. Error: …" |
+| Reconocer → Tomar foto | Al volver de la cámara: "Foto elegida, lista para analizar" |
+| Analizar foto | "Analizando la roca. Suele tardar menos de 30 segundos." y, con GeoDex, "Seguimos analizando la roca." cada 10 segundos |
+| Resultado | El foco en el nombre de la roca; luego la confianza, con el aviso si es baja |
+| Backend detenido → Analizar foto | El foco en "No pudimos reconocer la roca. …", y a la derecha "Reintentar con esta foto" |
+| Catálogo → buscar "cuarzo" | "1 roca encontrada" |
+
+La app Accessibility Scanner de Google (gratis en Play Store) revisa sobre Expo Go las etiquetas, el tamaño de los botones y el contraste de cada pantalla.
 
 ## Capturas
 
@@ -264,6 +293,7 @@ Se tomaron de la versión web en una ventana de 390 × 844 con datos de prueba. 
 - **Fin de la sesión de invitado.** Un invitado no puede volver a entrar a su sesión: si cierra la sesión o el token vence (30 días), el avance se pierde. El avance solo se transfiere al **crear** una cuenta, no al iniciar sesión en una existente.
 - **Tiempo de reconocimiento.** Con la API GeoDex tarda entre 6 y 30 segundos. Sin su clave en el backend, se usa el clasificador local y la respuesta es inmediata.
 - **Detección de fotos que no son rocas.** El rechazo `422` del backend se basa sobre todo en el nombre del archivo. La app envía un nombre neutro (`roca_<fecha>.jpg`) para no gatillarlo por error.
+- **Encuadrar sin ver la pantalla.** La app no puede saber si la roca quedó dentro de la foto. El aviso de confianza baja ayuda, pero no basta: el clasificador local puede dar una confianza alta a un resultado equivocado.
 - **HTTP sin cifrar.** Funciona en Expo Go y en desarrollo. Una compilación independiente para Android necesita HTTPS en el backend o habilitar tráfico HTTP en la configuración nativa.
 - **Edición de rocas.** El backend no acepta dejar vacíos el nombre científico ni la dureza, así que el formulario los exige al editar. Los demás textos opcionales sí se pueden vaciar.
 - **Vista web.**
@@ -278,5 +308,5 @@ Se tomaron de la versión web en una ventana de 390 × 844 con datos de prueba. 
   - `allowFontScaling={false}` y `maxFontSizeMultiplier`;
   - `aria-invalid`.
 
-  Las pruebas de los componentes compartidos revisan rol, nombre, estado y anuncios.
+  Las pruebas de los componentes compartidos revisan rol, nombre, estado y anuncios; las de Reconocer, a dónde va el foco en cada paso.
 - **Fuera de alcance.** Los cuestionarios (`/quiz`) y el refinamiento de un reconocimiento (`/analysis/:id/refine`) existen en el backend, pero no forman parte de esta app.
