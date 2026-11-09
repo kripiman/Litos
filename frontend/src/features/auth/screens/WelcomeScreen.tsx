@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { RootScreenProps } from '@/app/navigation/types';
+import { HIDDEN_FROM_READER } from '@/shared/a11y/hidden';
 import { describeError } from '@/shared/api/errorMessages';
 import { GUEST_RECOGNITION_LIMIT } from '@/shared/model/user';
 import { palette, radius, space } from '@/shared/theme/tokens';
@@ -65,17 +66,16 @@ export function WelcomeScreen({ navigation }: RootScreenProps<'Welcome'>): React
         </>
       }
     >
-      <View
-        style={styles.vitrine}
-        accessible
-        accessibilityLabel={`Litos, del griego lithos, piedra. ${TAGLINE}`}
-      >
+      <View style={styles.vitrine}>
         <View style={styles.spotlight}>
           <Icon name="pickaxe" size={72} color={palette.amber} />
         </View>
         <View style={styles.placard}>
-          <AppText variant="display">Litos</AppText>
-          <AppText variant="scientific" tone="textMuted">
+          {/* El primer encabezado de la pantalla: quien salta entre títulos empieza aquí. */}
+          <AppText variant="display" header accessibilityLabel="Litos, del griego lithos, piedra">
+            Litos
+          </AppText>
+          <AppText variant="scientific" tone="textMuted" {...HIDDEN_FROM_READER}>
             del griego lithos, piedra
           </AppText>
           <View style={styles.rule} />
