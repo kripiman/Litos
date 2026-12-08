@@ -1,11 +1,12 @@
 # ProjectDSM: reconocimiento de rocas y minerales
 
-Sistema para reconocer rocas y minerales desde el teléfono. El repositorio tiene dos partes:
+Sistema para reconocer rocas y minerales desde el teléfono. El repositorio tiene tres partes:
 
 | Carpeta | Qué es | Documentación |
 |---|---|---|
 | [`backend/`](backend/) | API REST en Node.js, Express y SQLite: usuarios y roles, catálogo, reconocimiento de imágenes (API GeoDex con respaldo local), colección, logros, retroalimentación y administración. | [`backend/README.md`](backend/README.md) |
 | [`frontend/`](frontend/) | **Litos**, la aplicación móvil en React Native con Expo y TypeScript. La usan invitados, usuarios registrados y administradores. | [`frontend/README.md`](frontend/README.md) |
+| [`web/`](web/) | Sitio público de Litos (landing, privacidad, términos, eliminación de cuenta y soporte) y panel de administración del catálogo de rocas con dashboard, en Next.js. Funciona solo, sin el backend. | [`web/README.md`](web/README.md) |
 
 ## Puesta en marcha
 
@@ -25,7 +26,14 @@ Sistema para reconocer rocas y minerales desde el teléfono. El repositorio tien
    ```
    El teléfono y el PC deben estar en la misma red Wi-Fi, y el firewall del PC debe dejar pasar los puertos 8081 (Metro) y 8080 (backend); si Expo Go no descarga la app, revisa [la sección del firewall](frontend/README.md#instalación-y-ejecución). `localhost` en el teléfono apunta al propio teléfono; en el emulador de Android se usa `http://10.0.2.2:8080`.
 
-Cada carpeta tiene sus propias dependencias, pruebas y README: `npm test` en `backend/` corre las pruebas de la API y `npm run check` en `frontend/` revisa tipos, lint y pruebas de la app.
+3. **Sitio web** (Node.js 22.13 o superior), independiente de los dos anteriores:
+   ```bash
+   cd web
+   npm install
+   npm run dev             # http://localhost:3000
+   ```
+
+Cada carpeta tiene sus propias dependencias, pruebas y README: `npm test` en `backend/` corre las pruebas de la API y `npm run check` en `frontend/` y en `web/` revisa tipos, lint y pruebas.
 
 ## Si ya tenías el repositorio clonado
 
