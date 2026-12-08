@@ -1,0 +1,219 @@
+$ npm run typecheck
+Generating route types...
+✓ Types generated successfully
+Sin errores de tipos.
+
+$ npm run lint
+Checked 102 files in 36ms. No fixes applied.
+
+$ npx vitest run --reporter=verbose
+
+ RUN  v5.1.2 web/
+
+ ✓ src/lib/site.test.ts > site.url > prefers the explicit public URL 11ms
+ ✓ src/lib/site.test.ts > site.url > falls back to the Vercel production domain 1ms
+ ✓ src/lib/site.test.ts > site.url > uses localhost when no deployment URL exists 2ms
+ ✓ src/features/account-deletion/schema.test.ts > deletionRequestSchema > acepta una solicitud completa 8ms
+ ✓ src/features/account-deletion/schema.test.ts > deletionRequestSchema > acepta la solicitud sin motivo ni comentario 3ms
+ ✓ src/features/account-deletion/schema.test.ts > deletionRequestSchema > normaliza el correo: quita espacios y lo pasa a minúsculas 1ms
+ ✓ src/features/account-deletion/schema.test.ts > deletionRequestSchema > pide el correo cuando falta 2ms
+ ✓ src/features/account-deletion/schema.test.ts > deletionRequestSchema > rechaza un correo mal escrito 1ms
+ ✓ src/features/account-deletion/schema.test.ts > deletionRequestSchema > rechaza un correo de más de 254 caracteres 1ms
+ ✓ src/features/account-deletion/schema.test.ts > deletionRequestSchema > rechaza un motivo fuera de la lista 1ms
+ ✓ src/features/account-deletion/schema.test.ts > deletionRequestSchema > acepta un comentario de 500 caracteres y rechaza uno de 501 3ms
+ ✓ src/features/account-deletion/schema.test.ts > deletionRequestSchema > exige marcar la confirmación 1ms
+ ✓ src/features/catalog/catalog.test.ts > slugify > drops accents and symbols 4ms
+ ✓ src/features/catalog/catalog.test.ts > nextRockId > adds a numeric suffix when the slug is taken 1ms
+ ✓ src/features/catalog/catalog.test.ts > nextRockId > falls back to a generic id for names without letters 1ms
+ ✓ src/features/catalog/catalog.test.ts > catalog operations > adds a rock with a unique id and today as registration date 2ms
+ ✓ src/features/catalog/catalog.test.ts > catalog operations > updates fields but keeps id and registration date 1ms
+ ✓ src/features/catalog/catalog.test.ts > catalog operations > removes a rock without mutating the input 1ms
+ ✓ src/features/catalog/catalog.test.ts > catalog operations > changes the status of one rock 1ms
+ ✓ src/features/catalog/catalog.test.ts > catalog operations > throws on an unknown id 2ms
+ ✓ src/features/catalog/catalog.test.ts > toIsoDate > usa el día del calendario local, no el de UTC 1ms
+ ✓ src/features/catalog/rock.test.ts > rockDraftSchema > accepts a complete draft and trims text 7ms
+ ✓ src/features/catalog/rock.test.ts > rockDraftSchema > accepts https image URLs 1ms
+ ✓ src/features/catalog/rock.test.ts > rockDraftSchema > rejects the image reference http://example.org/a.jpg 1ms
+ ✓ src/features/catalog/rock.test.ts > rockDraftSchema > rejects the image reference javascript:alert(1) 1ms
+ ✓ src/features/catalog/rock.test.ts > rockDraftSchema > rejects the image reference //evil.example/a.jpg 1ms
+ ✓ src/features/catalog/rock.test.ts > rockDraftSchema > rejects the image reference /rocks/../secret 1ms
+ ✓ src/features/catalog/rock.test.ts > rockDraftSchema > rejects the image reference granito.webp 0ms
+ ✓ src/features/catalog/rock.test.ts > rockDraftSchema > rejects the image reference /rocks/Granito.WEBP 1ms
+ ✓ src/features/catalog/rock.test.ts > rockDraftSchema > rejects an unknown classification with a Spanish message 2ms
+ ✓ src/features/catalog/rock.test.ts > rockDraftSchema > reports a short name in Spanish 1ms
+ ✓ src/features/catalog/rock.test.ts > rockListSchema > rejects repeated IDs 3ms
+ ✓ src/features/admin/rocks/query.test.ts > filterRocks > ignora tildes al buscar 8ms
+ ✓ src/features/admin/rocks/query.test.ts > filterRocks > ignora mayúsculas y espacios sobrantes 2ms
+ ✓ src/features/admin/rocks/query.test.ts > filterRocks > también encuentra por ID 1ms
+ ✓ src/features/admin/rocks/query.test.ts > filterRocks > combina búsqueda, clasificación y estado 1ms
+ ✓ src/features/admin/rocks/query.test.ts > filterRocks > sin filtros devuelve todo el catálogo 1ms
+ ✓ src/features/admin/rocks/query.test.ts > sortRocks > ordena por nombre con reglas del español 1ms
+ ✓ src/features/admin/rocks/query.test.ts > paginate > calcula páginas y corta la página pedida 1ms
+ ✓ src/features/admin/rocks/query.test.ts > paginate > acota la página al rango válido 1ms
+ ✓ src/features/admin/rocks/query.test.ts > paginate > una lista vacía tiene una sola página 1ms
+ ✓ src/features/admin/rocks/query.test.ts > estado en la URL > descarta valores desconocidos 1ms
+ ✓ src/features/admin/rocks/query.test.ts > estado en la URL > omite los valores por defecto al serializar 1ms
+ ✓ src/features/support/schema.test.ts > supportRequestSchema > acepta una consulta completa 6ms
+ ✓ src/features/support/schema.test.ts > supportRequestSchema > normaliza el correo y quita espacios de los textos 1ms
+ ✓ src/features/support/schema.test.ts > supportRequestSchema > pide name cuando falta 1ms
+ ✓ src/features/support/schema.test.ts > supportRequestSchema > pide email cuando falta 1ms
+ ✓ src/features/support/schema.test.ts > supportRequestSchema > pide subject cuando falta 1ms
+ ✓ src/features/support/schema.test.ts > supportRequestSchema > pide message cuando falta 0ms
+ ✓ src/features/support/schema.test.ts > supportRequestSchema > rechaza un correo mal escrito 0ms
+ ✓ src/features/support/schema.test.ts > supportRequestSchema > respeta el límite de name 1ms
+ ✓ src/features/support/schema.test.ts > supportRequestSchema > respeta el límite de name 1ms
+ ✓ src/features/support/schema.test.ts > supportRequestSchema > respeta el límite de subject 1ms
+ ✓ src/features/support/schema.test.ts > supportRequestSchema > respeta el límite de subject 0ms
+ ✓ src/features/support/schema.test.ts > supportRequestSchema > respeta el límite de message 0ms
+ ✓ src/features/support/schema.test.ts > supportRequestSchema > respeta el límite de message 0ms
+ ✓ src/features/support/schema.test.ts > supportRequestSchema > respeta el límite de email 0ms
+ ✓ src/features/support/schema.test.ts > supportRequestSchema > acepta los valores justo en los límites 0ms
+ ✓ src/features/stats/stats.test.ts > catalog stats > counts the seed catalog 6ms
+ ✓ src/features/stats/stats.test.ts > catalog stats > follows every catalog change 2ms
+ ✓ src/features/stats/stats.test.ts > catalog stats > ranks discoveries only among rocks still in the catalog 1ms
+ ✓ src/features/stats/stats.test.ts > demo user stats > covers twelve consecutive months 2ms
+ ✓ src/features/stats/stats.test.ts > demo user stats > formats month labels in Spanish 1ms
+ ✓ src/features/support/SupportForm.test.tsx > SupportForm > marca cada campo con su error y enfoca el primero al enviar vacío 248ms
+stderr | src/features/admin/rocks/RocksPage.test.tsx > Administración de rocas > muestra la primera página con 8 rocas y el total del catálogo
+The tag <search> is unrecognized in this browser. If you meant to render a React component, start its name with an uppercase letter.
+
+stderr | src/features/admin/dashboard/Dashboard.test.tsx > Dashboard > muestra el total del catálogo después de hidratar
+The width(0) and height(0) of chart should be greater than 0,
+       please check the style of container, or the props width(100%) and height(100%),
+       or add a minWidth(0) or minHeight(undefined) or use aspect(undefined) to control the
+       height and width.
+The width(0) and height(0) of chart should be greater than 0,
+       please check the style of container, or the props width(100%) and height(100%),
+       or add a minWidth(0) or minHeight(undefined) or use aspect(undefined) to control the
+       height and width.
+The width(0) and height(0) of chart should be greater than 0,
+       please check the style of container, or the props width(100%) and height(100%),
+       or add a minWidth(0) or minHeight(undefined) or use aspect(undefined) to control the
+       height and width.
+
+ ✓ src/features/catalog/store.test.ts > useCatalog > starts from the seed catalog 5ms
+ ✓ src/features/catalog/store.test.ts > useCatalog > persists a created rock to localStorage 2ms
+ ✓ src/features/catalog/store.test.ts > useCatalog > restores a valid stored catalog on rehydrate 3ms
+ ✓ src/features/catalog/store.test.ts > useCatalog > ignores a tampered stored catalog and keeps the current one 2ms
+ ✓ src/features/catalog/store.test.ts > useCatalog > resets to the seed catalog 1ms
+ ✓ src/features/admin/rocks/RocksPage.test.tsx > Administración de rocas > muestra la primera página con 8 rocas y el total del catálogo 431ms
+stderr | src/features/admin/dashboard/Dashboard.test.tsx > Dashboard > recalcula indicadores y gráficos al eliminar una roca
+The width(0) and height(0) of chart should be greater than 0,
+       please check the style of container, or the props width(100%) and height(100%),
+       or add a minWidth(0) or minHeight(undefined) or use aspect(undefined) to control the
+       height and width.
+The width(0) and height(0) of chart should be greater than 0,
+       please check the style of container, or the props width(100%) and height(100%),
+       or add a minWidth(0) or minHeight(undefined) or use aspect(undefined) to control the
+       height and width.
+The width(0) and height(0) of chart should be greater than 0,
+       please check the style of container, or the props width(100%) and height(100%),
+       or add a minWidth(0) or minHeight(undefined) or use aspect(undefined) to control the
+       height and width.
+
+ ✓ src/app/seo.test.ts > sitemap > lista las cinco rutas públicas y ninguna del panel 3ms
+ ✓ src/app/seo.test.ts > robots > bloquea el panel y apunta al sitemap 1ms
+ ✓ src/app/seo.test.ts > publicPageMetadata > conserva la imagen Open Graph y arma título, URL y canonical de la página 1ms
+ ✓ src/features/legal/legal.test.ts > privacy policy > has exactly 10 sections with unique ids 5ms
+ ✓ src/features/legal/legal.test.ts > terms > uses unique section ids and leaves "creditos" for the photo credits 1ms
+ ✓ src/features/legal/legal.test.ts > image credits > resolves a rock name for every credit row 2ms
+ ✓ src/features/legal/legal.test.ts > image credits > rejects a credit whose rock is not in the catalog 1ms
+ ✓ src/features/legal/legal.test.ts > legal copy > contains no em or en dashes 2ms
+stderr | src/features/admin/dashboard/Dashboard.test.tsx > Dashboard > recalcula indicadores y gráficos al eliminar una roca
+The width(0) and height(0) of chart should be greater than 0,
+       please check the style of container, or the props width(100%) and height(100%),
+       or add a minWidth(0) or minHeight(undefined) or use aspect(undefined) to control the
+       height and width.
+The width(0) and height(0) of chart should be greater than 0,
+       please check the style of container, or the props width(100%) and height(100%),
+       or add a minWidth(0) or minHeight(undefined) or use aspect(undefined) to control the
+       height and width.
+The width(0) and height(0) of chart should be greater than 0,
+       please check the style of container, or the props width(100%) and height(100%),
+       or add a minWidth(0) or minHeight(undefined) or use aspect(undefined) to control the
+       height and width.
+
+ ✓ src/features/admin/dashboard/Dashboard.test.tsx > Dashboard > muestra el total del catálogo después de hidratar 315ms
+ ✓ src/features/catalog/seed.test.ts > seed catalog > has at least 30 rocks spread across the three classifications 4ms
+ ✓ src/features/catalog/seed.test.ts > seed catalog > points every rock to an image that exists in public/ 2ms
+ ✓ src/features/catalog/seed.test.ts > seed catalog > credits the photo of every rock 1ms
+ ✓ src/features/catalog/seed.test.ts > seed catalog > contains no dashes used as punctuation 1ms
+stderr | src/features/admin/dashboard/Dashboard.test.tsx > Dashboard > muestra el estado vacío cuando no quedan rocas
+The width(0) and height(0) of chart should be greater than 0,
+       please check the style of container, or the props width(100%) and height(100%),
+       or add a minWidth(0) or minHeight(undefined) or use aspect(undefined) to control the
+       height and width.
+The width(0) and height(0) of chart should be greater than 0,
+       please check the style of container, or the props width(100%) and height(100%),
+       or add a minWidth(0) or minHeight(undefined) or use aspect(undefined) to control the
+       height and width.
+The width(0) and height(0) of chart should be greater than 0,
+       please check the style of container, or the props width(100%) and height(100%),
+       or add a minWidth(0) or minHeight(undefined) or use aspect(undefined) to control the
+       height and width.
+
+stderr | src/features/admin/dashboard/Dashboard.test.tsx > Dashboard > muestra el estado vacío cuando no quedan rocas
+The width(0) and height(0) of chart should be greater than 0,
+       please check the style of container, or the props width(100%) and height(100%),
+       or add a minWidth(0) or minHeight(undefined) or use aspect(undefined) to control the
+       height and width.
+
+ ✓ src/features/admin/dashboard/Dashboard.test.tsx > Dashboard > recalcula indicadores y gráficos al eliminar una roca 90ms
+ ✓ src/features/admin/dashboard/Dashboard.test.tsx > Dashboard > muestra el estado vacío cuando no quedan rocas 60ms
+ ✓ src/features/support/SupportForm.test.tsx > SupportForm > reemplaza el formulario por la respuesta simulada y permite enviar otra 1110ms
+ ✓ src/features/account-deletion/DeletionFlow.test.tsx > DeletionFlow > muestra la advertencia antes del formulario y nombra los pasos en español 101ms
+ ✓ src/features/admin/rocks/RocksPage.test.tsx > Administración de rocas > busca por nombre y guarda la búsqueda en la URL 541ms
+ ✓ src/features/account-deletion/DeletionFlow.test.tsx > DeletionFlow > marca los errores y enfoca el primer campo inválido al enviar vacío 151ms
+ ✓ src/features/admin/rocks/RocksPage.test.tsx > Administración de rocas > agrega una roca válida y salta a la página donde quedó 475ms
+ ✓ src/features/admin/rocks/RocksPage.test.tsx > Administración de rocas > muestra errores en español y enfoca el primer campo inválido 144ms
+ ✓ src/features/admin/rocks/RocksPage.test.tsx > Administración de rocas > elimina una roca solo después de confirmar 102ms
+ ✓ src/features/admin/rocks/RocksPage.test.tsx > Administración de rocas > activa y desactiva una roca 55ms
+ ✓ src/features/account-deletion/DeletionFlow.test.tsx > DeletionFlow > muestra la confirmación simulada con el correo enmascarado y una referencia 903ms
+
+ Test Files  15 passed (15)
+      Tests  94 passed (94)
+   Start at  19:17:31
+   Duration  4.17s (environment 50%, tests 18%, import 17%, setup 12%, transform 3%)
+
+Environment  jsdom was created 15 times · 13.72s total, 50% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+
+$ npm run build
+
+
+▲ Next.js 16.5.1 (Turbopack)
+✓ Running next.config.ts took 23ms
+- Cache Components enabled
+- Partial Prefetching enabled
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 567ms
+  Running TypeScript ...
+  Finished TypeScript in 1871ms ...
+  Collecting page data using 11 workers ...
+  Generating static pages using 11 workers (0/14) ...
+  Generating static pages using 11 workers (3/14) 
+  Generating static pages using 11 workers (6/14) 
+  Generating static pages using 11 workers (10/14) 
+✓ Generating static pages using 11 workers (14/14) in 589ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /admin
+├ ○ /admin/rocas
+├ ○ /apple-icon.png
+├ ○ /eliminar-cuenta
+├ ○ /icon.svg
+├ ○ /privacidad
+├ ○ /robots.txt
+├ ○ /sitemap.xml
+├ ○ /soporte
+└ ○ /terminos
+
+
+○  (Static)  prerendered as static content
+

@@ -1,0 +1,22 @@
+{
+  "granito": 412,
+  "basalto": 388,
+  "obsidiana": 351,
+  "caliza": 297,
+  "arenisca": 264,
+  "marmol": 241,
+  "pizarra": 198,
+  "andesita": 187,
+  "piedra-pomez": 166,
+  "cuarcita": 143,
+  "riolita": 121,
+  "conglomerado": 109,
+  "gneis": 98,
+  "travertino": 87,
+  "esquisto": 76,
+  "carbon-bituminoso": 64,
+  "yeso": 58,
+  "toba-volcanica": 51,
+  "gabro": 43,
+  "serpentinita": 37
+}
