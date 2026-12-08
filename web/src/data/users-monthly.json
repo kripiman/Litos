@@ -1,0 +1,14 @@
+[
+  { "month": "2025-12", "newUsers": 38 },
+  { "month": "2026-01", "newUsers": 52 },
+  { "month": "2026-02", "newUsers": 47 },
+  { "month": "2026-03", "newUsers": 69 },
+  { "month": "2026-04", "newUsers": 81 },
+  { "month": "2026-05", "newUsers": 76 },
+  { "month": "2026-06", "newUsers": 104 },
+  { "month": "2026-07", "newUsers": 131 },
+  { "month": "2026-08", "newUsers": 118 },
+  { "month": "2026-09", "newUsers": 156 },
+  { "month": "2026-10", "newUsers": 173 },
+  { "month": "2026-11", "newUsers": 190 }
+]
