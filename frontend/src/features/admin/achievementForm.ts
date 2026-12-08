@@ -7,7 +7,7 @@ export interface AchievementFormState {
   code: string;
   title: string;
   description: string;
-  conditionType: ConditionType;
+  conditionType: ConditionType | null;
   categoryId: number | null;
   minScore: string;
   requiredCount: string;
@@ -28,7 +28,7 @@ const CODE_PATTERN = /^[A-Z0-9_]{3,40}$/;
 export function achievementFormFrom(
   achievement: AdminAchievement | undefined,
 ): AchievementFormState {
-  const type = achievement?.condition_type ?? 'TOTAL_SCANS';
+  const type = achievement === undefined ? 'TOTAL_SCANS' : achievement.condition_type;
   const value = achievement?.condition_value;
   return {
     code: achievement?.code ?? '',
@@ -71,6 +71,10 @@ export function validateAchievementForm(
   const xp = wholeNumber(form.xpReward, 0, 1_000_000);
   if (xp === null) errors.xpReward = 'Usa un número entero desde 0.';
 
+  if (form.conditionType === null) {
+    errors.conditionType = 'Elige el tipo de condición.';
+  }
+
   let conditionValue: string | number | null = null;
   if (form.conditionType === 'CATEGORY_SPECIMENS') {
     if (form.categoryId === null)
@@ -82,7 +86,12 @@ export function validateAchievementForm(
     else conditionValue = score;
   }
 
-  if (Object.keys(errors).length > 0 || required === null || xp === null)
+  if (
+    Object.keys(errors).length > 0 ||
+    form.conditionType === null ||
+    required === null ||
+    xp === null
+  )
     return { ok: false, errors };
   return {
     ok: true,

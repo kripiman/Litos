@@ -41,6 +41,12 @@ const uniqueSuffix = () => `${Date.now()}_${crypto.randomBytes(3).toString('hex'
 const uniqueEmail = (prefix = 'user') => `${prefix}_${uniqueSuffix()}@example.com`;
 const auth = (token) => ({ Authorization: `Bearer ${token}` });
 
+const IMAGE_HEADERS = {
+  jpg: Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+  png: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+  webp: Buffer.from('RIFF\0\0\0\0WEBP', 'latin1')
+};
+
 /**
  * Writes a throw-away image of exactly `size` bytes and returns its path.
  * @param {number} size
@@ -48,7 +54,10 @@ const auth = (token) => ({ Authorization: `Bearer ${token}` });
  */
 const makeImage = (size, extension = 'jpg') => {
   const file = path.join(imageDir, `rock_${size}_${uniqueSuffix()}.${extension}`);
-  fs.writeFileSync(file, crypto.randomBytes(size));
+  // Random bytes behind the format's signature, so the upload passes the content check.
+  const bytes = crypto.randomBytes(size);
+  IMAGE_HEADERS[extension].copy(bytes);
+  fs.writeFileSync(file, bytes);
   return file;
 };
 
@@ -106,6 +115,7 @@ module.exports = {
   NOT_A_ROCK,
   TEST_PASSWORD,
   RECOGNITION_VARIANTS,
+  IMAGE_HEADERS,
   createApp,
   storedAnalysisImages,
   storedSpecimenImages,

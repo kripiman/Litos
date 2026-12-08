@@ -3,6 +3,7 @@ const { createFeedback, getFeedback, updateFeedback, listMyFeedback } = require(
 const { requireAuth, authorize, requireRegistered } = require('../middlewares/auth.middleware');
 const { validate } = require('../middlewares/validate.middleware');
 const { createFeedbackSchema, updateFeedbackSchema, listFeedbackQuery } = require('../validations/feedback.validation');
+const { analysisIdParams } = require('../validations/common.validation');
 const { USER_ROLES } = require('../config/constants');
 
 const router = Router();
@@ -12,8 +13,8 @@ const router = Router();
 router.use(requireAuth, authorize(USER_ROLES.USER, USER_ROLES.ADMIN), requireRegistered);
 
 router.get('/me', validate(listFeedbackQuery, 'query'), listMyFeedback);
-router.post('/analysis/:analysisId', validate(createFeedbackSchema), createFeedback);
-router.get('/analysis/:analysisId', getFeedback);
-router.put('/analysis/:analysisId', validate(updateFeedbackSchema), updateFeedback);
+router.post('/analysis/:analysisId', validate(analysisIdParams, 'params'), validate(createFeedbackSchema), createFeedback);
+router.get('/analysis/:analysisId', validate(analysisIdParams, 'params'), getFeedback);
+router.put('/analysis/:analysisId', validate(analysisIdParams, 'params'), validate(updateFeedbackSchema), updateFeedback);
 
 module.exports = router;

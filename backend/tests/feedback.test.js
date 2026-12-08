@@ -171,8 +171,17 @@ describe('Recognition feedback', () => {
       expect(res.body.message).toMatch(/Suggested specimen/);
     });
 
-    test('the analysis must exist', async () => {
-      await request(app).post('/feedback/analysis/does-not-exist').set(auth(owner.token)).send({ rating: 'correct' }).expect(404);
+    test('the analysis must exist and malformed ids are 400', async () => {
+      await request(app)
+        .post('/feedback/analysis/00000000-0000-4000-8000-000000000000')
+        .set(auth(owner.token))
+        .send({ rating: 'correct' })
+        .expect(404);
+      await request(app)
+        .post('/feedback/analysis/does-not-exist')
+        .set(auth(owner.token))
+        .send({ rating: 'correct' })
+        .expect(400);
     });
 
     test('optional fields may be omitted or empty', async () => {

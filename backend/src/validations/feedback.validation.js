@@ -1,12 +1,11 @@
 const { z } = require('zod');
 const { FEEDBACK_RATINGS } = require('../config/constants');
-const { paginationShape, atLeastOneField } = require('./common.validation');
+const { paginationShape, atLeastOneField, emptyToNull } = require('./common.validation');
 
 const ratings = Object.values(FEEDBACK_RATINGS);
 
-// Empty strings sent by forms mean "nothing".
 const optionalText = (maxLength) => z.preprocess(
-  (value) => (value === '' ? null : value),
+  emptyToNull,
   z.string().trim().max(maxLength).nullable().optional()
 );
 
@@ -16,14 +15,14 @@ const createFeedbackSchema = z.object({
   rating: ratingField,
   comments: optionalText(1000),
   suggested_specimen_id: optionalText(100)
-});
+}).strict();
 
 const updateFeedbackSchema = atLeastOneField(
   z.object({
     rating: ratingField.optional(),
     comments: optionalText(1000),
     suggested_specimen_id: optionalText(100)
-  }),
+  }).strict(),
   'At least one field (rating, comments, suggested_specimen_id) is required'
 );
 

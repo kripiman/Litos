@@ -19,6 +19,7 @@ const registerSchema = z.preprocess((raw) => {
   if (typeof raw !== 'object' || raw === null) return raw;
   const data = { ...raw };
   if (data.username && !data.userName) data.userName = data.username;
+  delete data.username;
   return data;
 }, z.object({
   email: emailField,
@@ -30,12 +31,12 @@ const registerSchema = z.preprocess((raw) => {
   phone: z.string().trim().optional().nullable(),
   display_name: z.string().trim().optional().nullable(),
   guest_token: z.string().optional().nullable()
-}));
+}).strict());
 
 const loginSchema = z.object({
   email: emailField,
   password: z.string({ error: REQUIRED_CREDENTIALS }).min(1, REQUIRED_CREDENTIALS)
-});
+}).strict();
 
 module.exports = {
   registerSchema,

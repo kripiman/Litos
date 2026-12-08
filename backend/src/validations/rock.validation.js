@@ -2,7 +2,7 @@ const { z } = require('zod');
 const { SPECIMEN_RARITIES } = require('../config/constants');
 const {
   emptyToUndefined, queryInt, queryBoolean, queryText, paginationShape, optionalPaginationShape,
-  imageReference, atLeastOneField
+  imageReference, atLeastOneField, emptyToNull
 } = require('./common.validation');
 
 // Text that is not a number becomes NaN so the schema rejects it; silently dropping it
@@ -23,7 +23,10 @@ const toBoolean = (val) => {
 
 const optionalNumber = z.preprocess(toNumber, z.number().optional().nullable());
 const optionalPositiveNumber = z.preprocess(toNumber, z.number().positive().optional().nullable());
-const optionalText = (maxLength = 500) => z.string().trim().max(maxLength).optional().nullable();
+const optionalText = (maxLength = 500) => z.preprocess(
+  emptyToNull,
+  z.string().trim().max(maxLength).optional().nullable()
+);
 
 // Alternative spellings accepted by the API (camelCase and classroom names) and the
 // model column each one stands for.
@@ -40,6 +43,8 @@ const FIELD_ALIASES = {
   mindatUrl: 'mindat_url'
 };
 
+const IMAGE_ALIASES = ['imgUrl', 'img_url', 'imageUrl', 'image_url', 'image'];
+
 /**
  * Maps the different spellings accepted by the API onto the column names used by the
  * model, and fills in what can be derived (English name, scientific name, a hardness
@@ -51,6 +56,7 @@ const normalizeRockPayload = (raw, { creating }) => {
 
   for (const [alias, column] of Object.entries(FIELD_ALIASES)) {
     if (data[alias] !== undefined && data[column] === undefined) data[column] = data[alias];
+    delete data[alias];
   }
 
   const resolvedName = data.name || data.name_es || data.name_en;
@@ -63,15 +69,20 @@ const normalizeRockPayload = (raw, { creating }) => {
   } else if (data.name && !data.name_es) {
     data.name_es = data.name;
   }
+  delete data.name;
 
   if (data.hardness !== undefined) {
     if (data.mohs_hardness_min === undefined) data.mohs_hardness_min = data.hardness;
     if (data.mohs_hardness_max === undefined) data.mohs_hardness_max = data.hardness;
   }
+  delete data.hardness;
 
-  const image = data.imgUrl ?? data.img_url ?? data.imageUrl ?? data.image_url ?? data.image;
+  const image = IMAGE_ALIASES.map((alias) => data[alias]).find((value) => value !== undefined && value !== null);
   if (typeof image === 'string' && image.trim() !== '' && data.full_image_url === undefined) {
     data.full_image_url = image;
+  }
+  for (const alias of IMAGE_ALIASES) {
+    delete data[alias];
   }
 
   if (data.magnetism !== undefined) data.magnetism = toBoolean(data.magnetism);
@@ -137,7 +148,7 @@ const createRockSchema = z.preprocess((raw) => normalizeRockPayload(raw, { creat
   mohs_hardness_max: rockFields.mohs_hardness_max.optional().default(1),
   type_id: requiredTaxonomyId('El tipo (typeId)'),
   category_id: requiredTaxonomyId('La categoría (categoryId)')
-}).refine(hardnessRange, HARDNESS_RANGE_ISSUE));
+}).strict().refine(hardnessRange, HARDNESS_RANGE_ISSUE));
 
 const updateRockSchema = z.preprocess(
   (raw) => normalizeRockPayload(raw, { creating: false }),
@@ -147,7 +158,7 @@ const updateRockSchema = z.preprocess(
       type_id: optionalTaxonomyId,
       category_id: optionalTaxonomyId,
       is_active: z.boolean().optional()
-    }).refine(hardnessRange, HARDNESS_RANGE_ISSUE),
+    }).strict().refine(hardnessRange, HARDNESS_RANGE_ISSUE),
     'Debe indicar al menos un campo para actualizar'
   )
 );

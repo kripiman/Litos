@@ -1,6 +1,8 @@
 import { describe, expect, it } from '@jest/globals';
+import type { Specimen } from '@/shared/model/specimen';
 import { achievementFormFrom, validateAchievementForm } from '../achievementForm';
 import { rockFormFrom, validateRockForm } from '../rockForm';
+import type { AdminAchievement } from '../schemas';
 
 describe('validateRockForm', () => {
   const base = {
@@ -78,6 +80,23 @@ describe('validateRockForm', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.errors.scientificName).toBeDefined();
   });
+
+  it('mantiene rarity en null al editar una roca con rareza desconocida o ausente', () => {
+    const unknownRarity: Specimen = { id: 'r1', name_es: 'Cuarzo', rarity: 'mythic' };
+    const nullRarity: Specimen = { id: 'r2', name_es: 'Cuarzo', rarity: null };
+    expect(rockFormFrom(undefined).rarity).toBe('common');
+    expect(rockFormFrom(unknownRarity).rarity).toBeNull();
+    expect(rockFormFrom(nullRarity).rarity).toBeNull();
+  });
+
+  it('exige elegir una rareza cuando rarity es null', () => {
+    const result = validateRockForm(
+      { ...base, scientificName: 'Quartz', rarity: null },
+      { isNew: false, hasImage: false },
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors.rarity).toBeDefined();
+  });
 });
 
 describe('validateAchievementForm', () => {
@@ -105,5 +124,27 @@ describe('validateAchievementForm', () => {
 
   it('al editar no valida el código, que ya no se puede cambiar', () => {
     expect(validateAchievementForm({ ...base, code: '' }, false).ok).toBe(true);
+  });
+
+  it('mantiene conditionType en null al editar un logro con tipo desconocido', () => {
+    const existing: AdminAchievement = {
+      id: 'a1',
+      code: 'FUTURO',
+      title: 'Logro futuro',
+      description: 'Regla agregada por el servidor',
+      condition_type: null,
+      condition_value: null,
+      required_count: 5,
+      xp_reward: 100,
+      is_active: true,
+    };
+    expect(achievementFormFrom(undefined).conditionType).toBe('TOTAL_SCANS');
+    expect(achievementFormFrom(existing).conditionType).toBeNull();
+  });
+
+  it('exige elegir un tipo de condición cuando conditionType es null', () => {
+    const result = validateAchievementForm({ ...base, conditionType: null }, false);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors.conditionType).toBeDefined();
   });
 });

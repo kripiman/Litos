@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { RootScreenProps } from '@/app/navigation/types';
-import { type Progress, useProgress } from '@/features/progress';
+import type { Progress } from '@/features/progress';
 import { pluralize } from '@/shared/lib/format';
 import { palette, space } from '@/shared/theme/tokens';
 import { AppText } from '@/shared/ui/AppText';
@@ -11,8 +11,17 @@ import { Icon } from '@/shared/ui/Icon';
 import { Screen } from '@/shared/ui/Screen';
 import { useCurrentUser } from '../session.store';
 
+export type AccountCreatedProgress = Pick<
+  Progress,
+  'total_recognitions' | 'total_discovered' | 'total_achievements_unlocked'
+>;
+
+interface AccountCreatedScreenProps extends RootScreenProps<'AccountCreated'> {
+  progress: AccountCreatedProgress | undefined;
+}
+
 /** Detalle del avance transferido; mientras carga el progreso, un resumen general. */
-function migratedMessage(progress: Progress | undefined): string {
+function migratedMessage(progress: AccountCreatedProgress | undefined): string {
   if (!progress) return 'Tus reconocimientos, tu colección y tus logros pasaron a la cuenta.';
   return `La cuenta conserva ${pluralize(progress.total_recognitions, 'reconocimiento', 'reconocimientos')}, ${pluralize(progress.total_discovered, 'roca', 'rocas')} en tu colección y ${pluralize(progress.total_achievements_unlocked, 'logro', 'logros')}.`;
 }
@@ -21,9 +30,9 @@ function migratedMessage(progress: Progress | undefined): string {
 export function AccountCreatedScreen({
   navigation,
   route,
-}: RootScreenProps<'AccountCreated'>): ReactElement {
+  progress,
+}: AccountCreatedScreenProps): ReactElement {
   const { migrated } = route.params;
-  const progress = useProgress();
   const email = useCurrentUser()?.email;
 
   const goToProgress = (): void => navigation.popTo('Tabs', { screen: 'Progress' });
@@ -45,7 +54,7 @@ export function AccountCreatedScreen({
         <Banner
           tone="success"
           title="Tu avance de invitado se transfirió"
-          message={migratedMessage(progress.data)}
+          message={migratedMessage(progress)}
         />
       ) : (
         <Banner

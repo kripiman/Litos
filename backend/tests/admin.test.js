@@ -75,6 +75,7 @@ describe('Access control of /admin', () => {
 });
 
 describe('User management', () => {
+  const MISSING_USER_ID = '00000000-0000-4000-8000-000000000000';
   let admin;
   let alice;
   let bob;
@@ -158,7 +159,8 @@ describe('User management', () => {
       expect(data.achievements.locked.map((a) => a.code)).toContain('MINERAL_EXPERT');
       expect(JSON.stringify(res.body)).not.toMatch(/password/i);
 
-      await get(admin.token, '/admin/users/missing-user').expect(404);
+      await get(admin.token, `/admin/users/${MISSING_USER_ID}`).expect(404);
+      await get(admin.token, '/admin/users/missing-user').expect(400);
     });
 
     test("GET /admin/users/:id/collection lists what the user discovered", async () => {
@@ -168,7 +170,31 @@ describe('User management', () => {
 
       const empty = await get(admin.token, `/admin/users/${bob.user.id}/collection`).expect(200);
       expect(empty.body.data.collection).toEqual([]);
-      await get(admin.token, '/admin/users/missing-user/collection').expect(404);
+      await get(admin.token, `/admin/users/${MISSING_USER_ID}/collection`).expect(404);
+      await get(admin.token, '/admin/users/missing-user/collection').expect(400);
+    });
+
+    test('total_discovered excludes deactivated specimens while keeping the full collection', async () => {
+      const collector = await registerUser(app);
+      await recognize(app, collector.token, 'quartz').expect(200);
+      await recognize(app, collector.token, 'pyrite').expect(200);
+
+      const beforeCollection = await get(admin.token, `/admin/users/${collector.user.id}/collection`).expect(200);
+      expect(beforeCollection.body.data.total_discovered).toBe(2);
+
+      try {
+        await patch(admin.token, '/rock/pyrite', { is_active: false }).expect(200);
+
+        const collectionRes = await get(admin.token, `/admin/users/${collector.user.id}/collection`).expect(200);
+        expect(collectionRes.body.data.total_discovered).toBe(1);
+        expect(collectionRes.body.data.collection).toHaveLength(2);
+
+        const detailRes = await get(admin.token, `/admin/users/${collector.user.id}`).expect(200);
+        expect(detailRes.body.data.progress.total_discovered).toBe(1);
+        expect(detailRes.body.data.collection).toHaveLength(2);
+      } finally {
+        await patch(admin.token, '/rock/pyrite', { is_active: true }).expect(200);
+      }
     });
 
     test("GET /admin/users/:id/achievements lists the user's unlocked and locked achievements", async () => {
@@ -176,7 +202,8 @@ describe('User management', () => {
       expect(res.body.data.unlocked.map((a) => a.code)).toEqual(['FIRST_SCAN']);
       expect(res.body.data.unlocked[0].unlocked_at).toBeTruthy();
       expect(res.body.data.locked.length).toBeGreaterThanOrEqual(5);
-      await get(admin.token, '/admin/users/missing-user/achievements').expect(404);
+      await get(admin.token, `/admin/users/${MISSING_USER_ID}/achievements`).expect(404);
+      await get(admin.token, '/admin/users/missing-user/achievements').expect(400);
     });
   });
 
@@ -214,8 +241,9 @@ describe('User management', () => {
       expect((await User.findByPk(guest.user.id)).role).toBe('guest');
     });
 
-    test('unknown users are 404', async () => {
-      await patch(admin.token, '/admin/users/missing-user/role', { role: 'user' }).expect(404);
+    test('unknown users are 404 and malformed ids are 400', async () => {
+      await patch(admin.token, `/admin/users/${MISSING_USER_ID}/role`, { role: 'user' }).expect(404);
+      await patch(admin.token, '/admin/users/missing-user/role', { role: 'user' }).expect(400);
     });
 
     test('the last active administrator cannot be demoted; with another active one it can', async () => {
@@ -281,7 +309,8 @@ describe('User management', () => {
       for (const status of ['deleted', '', undefined, 1]) {
         await patch(admin.token, `/admin/users/${subject.user.id}/status`, { status }).expect(400);
       }
-      await patch(admin.token, '/admin/users/missing-user/status', { status: 'banned' }).expect(404);
+      await patch(admin.token, `/admin/users/${MISSING_USER_ID}/status`, { status: 'banned' }).expect(404);
+      await patch(admin.token, '/admin/users/missing-user/status', { status: 'banned' }).expect(400);
       expect((await User.findByPk(subject.user.id)).status).toBe('active');
     });
 

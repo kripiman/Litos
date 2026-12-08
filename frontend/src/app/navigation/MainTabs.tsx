@@ -6,7 +6,7 @@ import { type ReactElement, useMemo } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AdminHomeScreen } from '@/features/admin/screens/AdminHomeScreen';
-import { useCurrentRole, useProfile } from '@/features/auth';
+import { useCurrentRole, useSyncSessionWithProfile } from '@/features/auth';
 import { CatalogScreen } from '@/features/catalog/screens/CatalogScreen';
 import { ProfileScreen } from '@/features/profile/screens/ProfileScreen';
 import { ProgressScreen } from '@/features/progress/screens/ProgressScreen';
@@ -33,7 +33,7 @@ const LABEL_LINE_HEIGHT = 18;
 /** Pestañas de la app con sesión. La de administración solo existe para el rol `admin`. */
 export function MainTabs(): ReactElement {
   // Mantiene fresco el rol y la cuota de invitado mientras la app está abierta.
-  useProfile();
+  useSyncSessionWithProfile();
   const role = useCurrentRole();
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();

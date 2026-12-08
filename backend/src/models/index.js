@@ -17,7 +17,6 @@ const Quiz = require('./quiz.model');
 const QuizQuestion = require('./quiz_question.model');
 const UserQuizAttempt = require('./user_quiz_attempt.model');
 const UserEvent = require('./user_event.model');
-const Notification = require('./notification.model');
 
 // Role <-> User
 Role.hasMany(User, { foreignKey: 'role_id', as: 'users', onDelete: 'SET NULL' });
@@ -107,10 +106,6 @@ UserQuizAttempt.belongsTo(Quiz, { foreignKey: 'quiz_id', as: 'quiz' });
 User.hasMany(UserEvent, { foreignKey: 'user_id', as: 'events', onDelete: 'SET NULL' });
 UserEvent.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
 
-// User <-> Notification
-User.hasMany(Notification, { foreignKey: 'user_id', as: 'notifications', onDelete: 'CASCADE' });
-Notification.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
-
 module.exports = {
   sequelize,
   User,
@@ -129,6 +124,5 @@ module.exports = {
   Quiz,
   QuizQuestion,
   UserQuizAttempt,
-  UserEvent,
-  Notification
+  UserEvent
 };

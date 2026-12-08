@@ -107,10 +107,16 @@ describe('Automatic collection', () => {
     });
 
     test('PATCH /collection/:specimenId edits notes and favorite without touching counters', async () => {
-      const res = await request(app)
+      await request(app)
         .patch('/collection/pyrite')
         .set(auth(user.token))
         .send({ notes: 'Encontrada cerca de la quebrada', is_favorite: true, occurrences_count: 99 })
+        .expect(400);
+
+      const res = await request(app)
+        .patch('/collection/pyrite')
+        .set(auth(user.token))
+        .send({ notes: 'Encontrada cerca de la quebrada', is_favorite: true })
         .expect(200);
 
       expect(res.body.data.notes).toBe('Encontrada cerca de la quebrada');

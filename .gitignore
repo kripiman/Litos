@@ -10,6 +10,7 @@ uploads/
 # Archivos de herramientas locales, en cualquier carpeta
 graphify-out/
 AGENTS.md
+CLAUDE.md
 .agents/
 
 # Notas de trabajo que viven solo en la raíz (frontend/docs sí se versiona)

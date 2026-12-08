@@ -266,7 +266,8 @@ describe('Achievements administration', () => {
       const patched = await request(app).patch(`/admin/achievements/${id}`).set(auth(admin.token)).send({ title: 'Editado', xp_reward: 10 }).expect(200);
       expect(patched.body.data).toMatchObject({ title: 'Editado', xp_reward: 10, required_count: 5 });
 
-      const put = await request(app).put(`/admin/achievements/${id}`).set(auth(admin.token)).send({ required_count: 7, code: 'OTHER_CODE' }).expect(200);
+      await request(app).put(`/admin/achievements/${id}`).set(auth(admin.token)).send({ required_count: 7, code: 'OTHER_CODE' }).expect(400);
+      const put = await request(app).put(`/admin/achievements/${id}`).set(auth(admin.token)).send({ required_count: 7 }).expect(200);
       expect(put.body.data).toMatchObject({ required_count: 7, code });
 
       // Changing the rule is checked as a whole.
@@ -340,6 +341,32 @@ describe('Achievements administration', () => {
 
       const different = await recognize(app, user.token, 'sandstone').expect(200);
       expect(different.body.data.unlocked_achievements.map((a) => a.code)).toContain(code);
+    });
+
+    test('a deactivated discovered rock no longer counts toward UNIQUE_SPECIMENS progress', async () => {
+      const code = uniqueCode('ACTIVE_UNIQUE');
+      await createAchievement({
+        code, title: 'Solo activas', description: 'Tres rocas activas', condition_type: 'UNIQUE_SPECIMENS', required_count: 3
+      }).expect(201);
+
+      const user = await registerUser(app);
+      await recognize(app, user.token, 'quartz').expect(200);
+      await recognize(app, user.token, 'pyrite').expect(200);
+
+      const beforeList = (await listAchievements(user.token).expect(200)).body.data;
+      expect(beforeList.find((a) => a.code === code).current_progress).toBe(2);
+      expect(beforeList.find((a) => a.code === 'MINERAL_EXPERT').current_progress).toBe(2);
+
+      try {
+        await request(app).patch('/rock/pyrite').set(auth(admin.token)).send({ is_active: false }).expect(200);
+        await recognize(app, user.token, 'quartz').expect(200);
+
+        const afterList = (await listAchievements(user.token).expect(200)).body.data;
+        expect(afterList.find((a) => a.code === code)).toMatchObject({ current_progress: 1, is_unlocked: false });
+        expect(afterList.find((a) => a.code === 'MINERAL_EXPERT').current_progress).toBe(1);
+      } finally {
+        await request(app).patch('/rock/pyrite').set(auth(admin.token)).send({ is_active: true }).expect(200);
+      }
     });
 
     test('a QUIZ_SCORE achievement can demand a perfect score', async () => {

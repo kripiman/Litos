@@ -1,9 +1,9 @@
 const { Op, fn, col } = require('sequelize');
-const { Specimen, Category, Type, sequelize } = require('../models');
+const { Specimen, Category, Type, Achievement, sequelize } = require('../models');
 const CatalogService = require('../services/catalog.service');
 const { successResponse } = require('../utils/response_formatter');
 const { AppError } = require('../utils/app_error');
-const { ERROR_CODES } = require('../config/constants');
+const { ERROR_CODES, ACHIEVEMENT_CONDITIONS } = require('../config/constants');
 const { buildPagination, toPageWindow } = require('../utils/pagination');
 
 const parseId = (value, label) => {
@@ -25,8 +25,9 @@ const parseId = (value, label) => {
  * @param {import('sequelize').ModelStatic<any>} config.Model
  * @param {string} config.label Human readable singular name used in messages.
  * @param {'category_id'|'type_id'} config.foreignKey Column of `specimen` pointing to this entity.
+ * @param {boolean} [config.guardAchievements] Block deletion while achievements reference this entity.
  */
-const buildTaxonomyController = ({ Model, label, foreignKey }) => {
+const buildTaxonomyController = ({ Model, label, foreignKey, guardAchievements = false }) => {
   const notFound = (id) => new AppError(404, `${label} with ID '${id}' not found`, ERROR_CODES.NOT_FOUND);
 
   // The counts shown to clients only include the rocks that are part of the catalog:
@@ -207,6 +208,25 @@ const buildTaxonomyController = ({ Model, label, foreignKey }) => {
           );
         }
 
+        if (guardAchievements) {
+          const linkedAchievements = await Achievement.count({
+            where: {
+              is_active: true,
+              condition_type: ACHIEVEMENT_CONDITIONS.CATEGORY_SPECIMENS,
+              condition_value: String(id)
+            },
+            transaction
+          });
+          if (linkedAchievements > 0) {
+            throw new AppError(
+              400,
+              `Cannot delete ${label.toLowerCase()} '${item.name}': ${linkedAchievements} achievement(s) are still associated with it`,
+              ERROR_CODES.VALIDATION_ERROR,
+              { achievement_count: linkedAchievements }
+            );
+          }
+        }
+
         await item.destroy({ transaction });
       });
 
@@ -220,6 +240,6 @@ const buildTaxonomyController = ({ Model, label, foreignKey }) => {
 };
 
 module.exports = {
-  category: buildTaxonomyController({ Model: Category, label: 'Category', foreignKey: 'category_id' }),
+  category: buildTaxonomyController({ Model: Category, label: 'Category', foreignKey: 'category_id', guardAchievements: true }),
   type: buildTaxonomyController({ Model: Type, label: 'Type', foreignKey: 'type_id' })
 };

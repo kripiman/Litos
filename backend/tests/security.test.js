@@ -1,5 +1,6 @@
 const fs = require('fs');
 const http = require('http');
+const express = require('express');
 const request = require('supertest');
 const { Specimen, Feedback } = require('../src/models');
 const { errorHandler } = require('../src/middlewares/error.middleware');
@@ -76,10 +77,25 @@ describe('Request bodies', () => {
     await request(app).post('/event').set(auth(user.token)).send({ event_type: 'fine', payload: { ok: true } }).expect(201);
   });
 
+  test('NUL characters in the query string are refused even alongside malformed percent-encoding', async () => {
+    const res = await request(app).get('/specimen?q=%00&x=%FF').expect(400);
+    expect(res.body.message).toMatch(/invalid characters/);
+  });
+
+  test('refuses deeply nested bodies like a NUL character', async () => {
+    let payload = { a: 'x' };
+    for (let depth = 0; depth < 10; depth += 1) {
+      payload = { a: payload };
+    }
+    const res = await request(app).post('/auth/login').send(payload).expect(400);
+    expect(res.body.message).toMatch(/invalid characters/);
+  });
+
   test('PUT /user/preferences accepts an empty update and rejects wrong types', async () => {
     await request(app).put('/user/preferences').set(auth(user.token)).expect(200);
     await request(app).put('/user/preferences').set(auth(user.token)).send({ theme: 'neon' }).expect(400);
     await request(app).put('/user/preferences').set(auth(user.token)).send({ reduce_animations: 'yes' }).expect(400);
+    await request(app).put('/user/preferences').set(auth(user.token)).send({ typo: 1 }).expect(400);
   });
 });
 
@@ -153,6 +169,20 @@ describe('Error handling', () => {
     expect(res.body.message).toMatch(/Invalid email address/);
     expect(res.body.message).toMatch(/email/);
   });
+
+  test('non-AppError 4xx errors hide internal messages behind the standard status text', async () => {
+    const throwaway = express();
+    throwaway.get('/boom', () => {
+      const e = new Error('secret internal detail');
+      e.status = 404;
+      throw e;
+    });
+    throwaway.use(errorHandler);
+
+    const res = await request(throwaway).get('/boom').expect(404);
+    expect(res.body.message).toBe('Not Found');
+    expect(JSON.stringify(res.body)).not.toContain('secret');
+  });
 });
 
 describe('HTTP hardening', () => {
@@ -210,6 +240,32 @@ describe('HTTP hardening', () => {
   test('health check works without authentication', async () => {
     const res = await request(app).get('/health').expect(200);
     expect(res.body.data.status).toBe('UP');
+  });
+
+  test('security headers from Helmet are set', async () => {
+    const res = await request(app).get('/health').expect(200);
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.headers['cross-origin-resource-policy']).toBe('cross-origin');
+  });
+
+  test('health check returns 503 with DOWN details when the database is unreachable', async () => {
+    const spy = jest.spyOn(require('../src/config/database').sequelize, 'authenticate').mockRejectedValueOnce(new Error('down'));
+    try {
+      const res = await request(app).get('/health').expect(503);
+      expect(res.body).toEqual({
+        success: false,
+        statusCode: 503,
+        errorCode: '500_INTERNAL_SERVER_ERROR',
+        message: 'Database unreachable',
+        details: {
+          status: 'DOWN',
+          timestamp: expect.any(String),
+          service: 'ProjectDSM Rock Analysis Backend'
+        }
+      });
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 

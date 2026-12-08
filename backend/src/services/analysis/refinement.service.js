@@ -4,7 +4,8 @@ const { stripDiacritics } = require('../../utils/text');
 const MIN_CONFIDENCE = 0.10;
 const MAX_CONFIDENCE = 0.98;
 
-const HARDNESS_SCRATCH_DELTA = 0.15;
+const HARDNESS_DELTA = 0.15;
+const STREAK_DELTA = 0.15;
 const MAGNETISM_MATCH_DELTA = 0.20;
 const MAGNETISM_MISMATCH_DELTA = -0.30;
 
@@ -27,48 +28,94 @@ const REFINEMENT_QUESTIONS = [
   }
 ];
 
-const normalizeAnswer = (answer) => stripDiacritics(answer).toLowerCase().trim();
-
-/**
- * Reads a magnetism answer. The negative option also contains the word "magnético",
- * so the meaning is decided by how the answer starts, not by that word.
- * @returns {'strong'|'none'|'weak'|'unknown'}
- */
-const classifyMagnetism = (answer) => {
-  const text = normalizeAnswer(answer);
-  if (text === 'no' || /^no\s*,/.test(text) || text.includes('nada')) return 'none';
-  if (text.includes('debil')) return 'weak';
-  if (text === 'si' || /^si\s*,/.test(text) || text.includes('fuerte')) return 'strong';
-  return 'unknown';
+const ANSWER_MEANINGS = {
+  [TYPE.HARDNESS]: new Map([
+    ['Se raya con la uña (Muy blando < 2.5)', [1, 2.5]],
+    ['Se raya con una moneda (Blando ~3)', [2.5, 3.5]],
+    ['Raya el vidrio (Duro >= 6)', [6, 10]],
+    ['No tengo cómo probar', null]
+  ]),
+  [TYPE.STREAK]: new Map([
+    ['Raya blanca o incolora', ['blanc', 'incolor']],
+    ['Raya negra o verdosa oscura', ['negr', 'verd']],
+    ['Raya rojiza / marrón', ['roj', 'marr', 'pard']],
+    ['No deja raya', null]
+  ]),
+  [TYPE.MAGNETISM]: new Map([
+    ['Sí, fuertemente magnético', 'strong'],
+    ['No, nada magnético', 'none'],
+    ['Atracción débil', 'weak']
+  ])
 };
 
-const isScratchesGlass = (answer) => normalizeAnswer(answer).includes('vidrio');
+const scoreHardness = (specimen, userAnswer) => {
+  const range = ANSWER_MEANINGS[TYPE.HARDNESS].get(userAnswer);
+  if (!range) {
+    return null;
+  }
+  if (specimen.mohs_hardness_min === null || specimen.mohs_hardness_min === undefined) {
+    return null;
+  }
+  const specMin = Number(specimen.mohs_hardness_min);
+  const specMax = Number(specimen.mohs_hardness_max ?? specimen.mohs_hardness_min);
+  if (!Number.isFinite(specMin) || !Number.isFinite(specMax)) {
+    return null;
+  }
+  const low = Math.min(specMin, specMax);
+  const high = Math.max(specMin, specMax);
+  const overlaps = range[0] <= high && low <= range[1];
+  return overlaps
+    ? { delta: HARDNESS_DELTA, note: 'Coincide con la dureza indicada' }
+    : { delta: -HARDNESS_DELTA, note: 'Descartado por dureza' };
+};
+
+const scoreStreak = (specimen, userAnswer) => {
+  const keywords = ANSWER_MEANINGS[TYPE.STREAK].get(userAnswer);
+  if (!keywords) {
+    return null;
+  }
+  const normalized = specimen.streak_color
+    ? stripDiacritics(specimen.streak_color).toLowerCase().trim()
+    : '';
+  if (!normalized) {
+    return null;
+  }
+  const matches = keywords.some((keyword) => normalized.includes(keyword));
+  return matches
+    ? { delta: STREAK_DELTA, note: 'Coincide el color de raya' }
+    : { delta: -STREAK_DELTA, note: 'Descartado por color de raya' };
+};
+
+const scoreMagnetism = (specimen, userAnswer) => {
+  const magnetism = ANSWER_MEANINGS[TYPE.MAGNETISM].get(userAnswer);
+  if (magnetism === 'strong') {
+    return specimen.magnetism
+      ? { delta: MAGNETISM_MATCH_DELTA, note: 'Confirmado por magnetismo positivo' }
+      : { delta: MAGNETISM_MISMATCH_DELTA, note: null };
+  }
+  if (magnetism === 'none' && specimen.magnetism) {
+    return { delta: MAGNETISM_MISMATCH_DELTA, note: 'Descartado: la muestra no es atraída por un imán' };
+  }
+  return null;
+};
 
 class RefinementService {
   /**
    * How one answer changes the confidence of a candidate.
-   * @param {{ magnetism: boolean, mohs_hardness_min: number }} specimen The candidate's catalog entry.
+   * @param {{ magnetism?: boolean, mohs_hardness_min?: number | null, mohs_hardness_max?: number | null, streak_color?: string | null }} specimen
    * @param {{ question_type: string, user_answer: string }} answer
    * @returns {{ delta: number, note: string | null } | null} null when the answer says nothing about the candidate.
    */
   static scoreAnswer(specimen, answer) {
+    if (answer.question_type === TYPE.HARDNESS) {
+      return scoreHardness(specimen, answer.user_answer);
+    }
+    if (answer.question_type === TYPE.STREAK) {
+      return scoreStreak(specimen, answer.user_answer);
+    }
     if (answer.question_type === TYPE.MAGNETISM) {
-      const magnetism = classifyMagnetism(answer.user_answer);
-      if (magnetism === 'strong') {
-        return specimen.magnetism
-          ? { delta: MAGNETISM_MATCH_DELTA, note: 'Confirmado por magnetismo positivo' }
-          : { delta: MAGNETISM_MISMATCH_DELTA, note: null };
-      }
-      if (magnetism === 'none' && specimen.magnetism) {
-        return { delta: MAGNETISM_MISMATCH_DELTA, note: 'Descartado: la muestra no es atraída por un imán' };
-      }
-      return null;
+      return scoreMagnetism(specimen, answer.user_answer);
     }
-
-    if (answer.question_type === TYPE.HARDNESS && isScratchesGlass(answer.user_answer) && specimen.mohs_hardness_min >= 6) {
-      return { delta: HARDNESS_SCRATCH_DELTA, note: 'Confirmado dureza alta >= 6' };
-    }
-
     return null;
   }
 
@@ -95,3 +142,4 @@ class RefinementService {
 
 module.exports = RefinementService;
 module.exports.REFINEMENT_QUESTIONS = REFINEMENT_QUESTIONS;
+module.exports.ANSWER_MEANINGS = ANSWER_MEANINGS;

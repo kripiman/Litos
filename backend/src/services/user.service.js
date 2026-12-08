@@ -1,6 +1,8 @@
 const { Op } = require('sequelize');
-const { User, sequelize } = require('../models');
+const { User, Analysis, sequelize } = require('../models');
+const env = require('../config/env');
 const { AppError } = require('../utils/app_error');
+const { removeStoredFiles } = require('../utils/uploads');
 const { USER_ROLES, USER_STATUS, ERROR_CODES } = require('../config/constants');
 
 class UserService {
@@ -93,9 +95,15 @@ class UserService {
    * released, so they can be registered again.
    */
   static async deleteAccount(userId) {
-    return sequelize.transaction(async (transaction) => {
+    const imageFiles = await sequelize.transaction(async (transaction) => {
       const user = await UserService.findOrFail(userId, transaction);
       await UserService.assertNotLastActiveAdmin(user, 'delete the last active administrator account', { transaction });
+
+      const analyses = await Analysis.findAll({
+        where: { user_id: userId },
+        attributes: ['image_file'],
+        transaction
+      });
 
       await user.update({
         email: null,
@@ -107,7 +115,11 @@ class UserService {
         token_version: user.token_version + 1
       }, { transaction });
       await user.destroy({ transaction });
+
+      return analyses.map((analysis) => analysis.image_file);
     });
+
+    await removeStoredFiles(env.UPLOAD_DIR, imageFiles);
   }
 
   static async findOrFail(userId, transaction) {

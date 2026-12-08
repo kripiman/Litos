@@ -59,9 +59,12 @@ describe('Private photos of recognitions', () => {
       await photo(guest.token, id).expect(200);
     });
 
-    test('an unknown recognition answers 404', async () => {
-      const res = await photo(owner.token, 'no-such-analysis').expect(404);
-      expect(res.body.errorCode).toBe('404_NOT_FOUND');
+    test('an unknown recognition answers 404 and a malformed id answers 400', async () => {
+      const missing = await photo(owner.token, '00000000-0000-4000-8000-000000000000').expect(404);
+      expect(missing.body.errorCode).toBe('404_NOT_FOUND');
+
+      const malformed = await photo(owner.token, 'no-such-analysis').expect(400);
+      expect(malformed.body.errorCode).toBe('400_VALIDATION_ERROR');
     });
 
     test('conditional and range requests keep the private headers', async () => {

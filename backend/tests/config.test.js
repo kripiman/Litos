@@ -43,7 +43,10 @@ const parseEnvFile = (file) => Object.fromEntries(
 
 describe('Configuration', () => {
   test('knows the variables it reads', () => {
-    expect(ENV_KEYS).toEqual(expect.arrayContaining(['NODE_ENV', 'JWT_SECRET', 'ADMIN_PASSWORD', 'DATABASE_STORAGE']));
+    expect(ENV_KEYS).toEqual(expect.arrayContaining([
+      'NODE_ENV', 'JWT_SECRET', 'ADMIN_PASSWORD', 'DATABASE_STORAGE',
+      'CORS_ORIGINS', 'EVENT_MAX_PER_WINDOW', 'EVENT_WINDOW_MINUTES'
+    ]));
   });
 
   test('the test environment is isolated from the developer configuration', () => {
@@ -100,6 +103,12 @@ describe('JWT secret', () => {
     // Development keeps working with the template as it is.
     expect(loadEnv({ NODE_ENV: 'development', JWT_SECRET: EXAMPLE_JWT_SECRET, ADMIN_PASSWORD: EXAMPLE_ADMIN_PASSWORD }).JWT_SECRET)
       .toBe(EXAMPLE_JWT_SECRET);
+  });
+
+  test('staging applies the same secret and password rules as production', () => {
+    expect(() => loadEnv({ NODE_ENV: 'staging' })).toThrow(/JWT_SECRET must be defined/);
+    expect(() => loadEnv({ NODE_ENV: 'staging', JWT_SECRET: 'x'.repeat(40), ADMIN_PASSWORD: EXAMPLE_ADMIN_PASSWORD }))
+      .toThrow(/example value/);
   });
 
   test('token lifetimes written as plain digits mean seconds, not milliseconds', () => {
@@ -209,5 +218,43 @@ describe('Other settings', () => {
   test('the GeoDex base URL is stored without trailing slashes', () => {
     const env = loadEnv({ NODE_ENV: 'test', GEODEX_API_URL: 'https://geodex.example.com//' });
     expect(env.GEODEX_API_URL).toBe('https://geodex.example.com');
+  });
+
+  test('CORS_ORIGINS parses comma-separated origins without trailing slashes and defaults to empty', () => {
+    expect(loadEnv({ NODE_ENV: 'test', CORS_ORIGINS: 'http://a.com, http://b.com/' }).CORS_ORIGINS)
+      .toEqual(['http://a.com', 'http://b.com']);
+    expect(loadEnv({ NODE_ENV: 'test' }).CORS_ORIGINS).toEqual([]);
+  });
+
+  test('Server refuses to build when requiresRealSecrets is true and CORS_ORIGINS is empty', () => {
+    const env = require('../src/config/env');
+    const Server = require('../src/utils/server');
+    const saved = { requiresRealSecrets: env.requiresRealSecrets, CORS_ORIGINS: env.CORS_ORIGINS };
+    env.requiresRealSecrets = true;
+    env.CORS_ORIGINS = [];
+    try {
+      expect(() => Server.corsOrigin()).toThrow(/CORS_ORIGINS/);
+      expect(() => new Server()).toThrow(/CORS_ORIGINS/);
+    } finally {
+      env.requiresRealSecrets = saved.requiresRealSecrets;
+      env.CORS_ORIGINS = saved.CORS_ORIGINS;
+    }
+  });
+
+  test('Server allows wildcard CORS_ORIGINS only when requiresRealSecrets is false', () => {
+    const env = require('../src/config/env');
+    const Server = require('../src/utils/server');
+    const saved = { requiresRealSecrets: env.requiresRealSecrets, CORS_ORIGINS: env.CORS_ORIGINS };
+    env.CORS_ORIGINS = ['*'];
+    try {
+      env.requiresRealSecrets = false;
+      expect(Server.corsOrigin()).toBe('*');
+
+      env.requiresRealSecrets = true;
+      expect(() => Server.corsOrigin()).toThrow(/CORS_ORIGINS/);
+    } finally {
+      env.requiresRealSecrets = saved.requiresRealSecrets;
+      env.CORS_ORIGINS = saved.CORS_ORIGINS;
+    }
   });
 });

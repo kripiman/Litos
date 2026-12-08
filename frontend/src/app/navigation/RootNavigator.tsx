@@ -10,7 +10,6 @@ import {
 import { Platform } from 'react-native';
 import { TAXONOMY_TEXT } from '@/features/admin/labels';
 import { useSessionStore } from '@/features/auth';
-import { AccountCreatedScreen } from '@/features/auth/screens/AccountCreatedScreen';
 import { LoginScreen } from '@/features/auth/screens/LoginScreen';
 import { RegisterScreen } from '@/features/auth/screens/RegisterScreen';
 import { RestoreFailedScreen } from '@/features/auth/screens/RestoreFailedScreen';
@@ -27,6 +26,7 @@ import { AnalysisHistoryScreen } from '@/features/recognition/screens/AnalysisHi
 import { RecognitionResultScreen } from '@/features/recognition/screens/RecognitionResultScreen';
 import { Button } from '@/shared/ui/Button';
 import { LoadingState } from '@/shared/ui/StateViews';
+import { AccountCreatedRoute } from './AccountCreatedRoute';
 import { MainTabs } from './MainTabs';
 import { tabTitle } from './tabs';
 import { stackScreenOptions } from './theme';
@@ -196,7 +196,7 @@ export function RootNavigator(): ReactElement {
           />
           <Stack.Screen
             name="AccountCreated"
-            component={AccountCreatedScreen}
+            component={AccountCreatedRoute}
             options={{
               title: 'Cuenta creada',
               headerBackVisible: false,

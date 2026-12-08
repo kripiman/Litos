@@ -1,6 +1,7 @@
 const { uuidv4 } = require('../utils/uuid');
 const PipelineService = require('../services/analysis/pipeline.service');
 const AchievementService = require('../services/gamification/achievement.service');
+const CollectionService = require('../services/collection.service');
 const RefinementService = require('../services/analysis/refinement.service');
 const { Analysis, AnalysisCandidate, AnalysisRefinement, Specimen, sequelize } = require('../models');
 const env = require('../config/env');
@@ -123,12 +124,22 @@ const getAnalysisImage = async (req, res, next) => {
   }
 };
 
+const answerPairKey = (entry) => JSON.stringify([entry.question_type, entry.user_answer]);
+
+const hasSameAnswerSet = (storedRows, incomingAnswers) => {
+  if (storedRows.length !== incomingAnswers.length) {
+    return false;
+  }
+  const stored = new Set(storedRows.map(answerPairKey));
+  return incomingAnswers.every((answer) => stored.has(answerPairKey(answer)));
+};
+
 const refineAnalysis = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { answers } = req.body; // Array of { question_type: 'hardness'|'streak'|'magnetism'|'luster', user_answer: '...' }
+    const { answers } = req.body;
 
-    const { updatedCandidates, unlockedAchievements } = await sequelize.transaction(async (transaction) => {
+    const { updatedCandidates, unlockedAchievements, collectionChange } = await sequelize.transaction(async (transaction) => {
       const analysis = await Analysis.findByPk(id, {
         include: [{
           model: AnalysisCandidate,
@@ -148,8 +159,36 @@ const refineAnalysis = async (req, res, next) => {
         throw new AppError(403, 'You do not have access to this analysis', ERROR_CODES.FORBIDDEN);
       }
 
-      // Save refinement answers (HU-06), each with the effect it had on the selected candidate.
-      const selected = analysis.candidates.find((candidate) => candidate.is_selected);
+      if (analysis.refinement_status === REFINEMENT_STATUS.REFINED) {
+        const storedRefinements = await AnalysisRefinement.findAll({
+          where: { analysis_id: id },
+          transaction
+        });
+
+        if (!hasSameAnswerSet(storedRefinements, answers)) {
+          throw new AppError(
+            409,
+            'Analysis was already refined with different answers',
+            ERROR_CODES.ALREADY_REFINED
+          );
+        }
+
+        const existingCandidates = await AnalysisCandidate.findAll({
+          where: { analysis_id: id },
+          order: [['rank', 'ASC']],
+          include: [{ model: Specimen, as: 'specimen' }],
+          transaction
+        });
+
+        return {
+          updatedCandidates: existingCandidates,
+          unlockedAchievements: [],
+          collectionChange: null
+        };
+      }
+
+      const orderedCandidates = [...analysis.candidates].sort((a, b) => a.rank - b.rank);
+      const selected = orderedCandidates.find((candidate) => candidate.is_selected) || orderedCandidates[0];
       for (const ans of answers) {
         const effect = selected && selected.specimen ? RefinementService.scoreAnswer(selected.specimen, ans) : null;
         await AnalysisRefinement.create({
@@ -161,36 +200,72 @@ const refineAnalysis = async (req, res, next) => {
         }, { transaction });
       }
 
-      // Adjust candidate scores based on refinement
-      for (const cand of analysis.candidates) {
+      for (const cand of orderedCandidates) {
         if (!cand.specimen) {
           continue;
         }
         RefinementService.applyAnswers(cand, cand.specimen, answers);
+      }
+
+      // A specimen that was removed or hidden from the catalog cannot become the answer.
+      const eligible = (cand) => Boolean(cand.specimen && cand.specimen.is_active);
+      orderedCandidates.sort((a, b) => (eligible(b) - eligible(a))
+        || (b.confidence_score - a.confidence_score)
+        || (a.rank - b.rank));
+
+      for (let index = 0; index < orderedCandidates.length; index += 1) {
+        const cand = orderedCandidates[index];
+        cand.rank = index + 1;
+        cand.is_selected = index === 0 && eligible(cand);
         await cand.save({ transaction });
       }
 
+      const previousSpecimenId = analysis.primary_specimen_id;
+      const winner = orderedCandidates.find((cand) => cand.is_selected) || null;
+      if (winner) {
+        analysis.primary_specimen_id = winner.specimen_id;
+        analysis.ai_confidence = winner.confidence_score;
+      }
       analysis.refinement_status = REFINEMENT_STATUS.REFINED;
       await analysis.save({ transaction });
 
-      const unlocked = await AchievementService.evaluate(req.user.id, ACHIEVEMENT_TRIGGERS.REFINEMENT, { transaction });
+      let moveResult = null;
+      if (winner && winner.specimen_id !== previousSpecimenId) {
+        moveResult = await CollectionService.moveRecognition({
+          userId: req.user.id,
+          fromSpecimenId: previousSpecimenId,
+          toSpecimenId: winner.specimen_id,
+          analysisId: id,
+          transaction
+        });
+      }
 
-      // Re-fetch updated candidates
+      const unlocked = await AchievementService.evaluate(req.user.id, ACHIEVEMENT_TRIGGERS.REFINEMENT, { transaction });
+      if (moveResult) {
+        // The collection changed: discovery achievements may now be reached.
+        unlocked.push(...await AchievementService.evaluate(req.user.id, ACHIEVEMENT_TRIGGERS.ANALYSIS, { transaction }));
+      }
+
       const candidates = await AnalysisCandidate.findAll({
         where: { analysis_id: id },
-        order: [['confidence_score', 'DESC']],
+        order: [['rank', 'ASC']],
         include: [{ model: Specimen, as: 'specimen' }],
         transaction
       });
 
-      return { updatedCandidates: candidates, unlockedAchievements: unlocked };
+      return {
+        updatedCandidates: candidates,
+        unlockedAchievements: unlocked,
+        collectionChange: moveResult
+      };
     });
 
     return successResponse(res, {
       analysis_id: id,
       refinement_status: REFINEMENT_STATUS.REFINED,
       updated_candidates: updatedCandidates,
-      unlocked_achievements: unlockedAchievements
+      unlocked_achievements: unlockedAchievements,
+      collection_change: collectionChange
     }, 'Analysis refined successfully');
   } catch (error) {
     next(error);

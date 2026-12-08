@@ -4,6 +4,7 @@ import {
   useMutation,
   useQuery,
 } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { queryRoots } from '@/shared/api/queryKeys';
 import {
   deleteAccount,
@@ -18,21 +19,22 @@ import type { AuthResult, Profile } from './schemas';
 import { useSessionStore } from './session.store';
 import { beginSession, endSession } from './sessionLifecycle';
 
-/**
- * Perfil del usuario activo, incluida la cuota restante de un invitado. Es el único punto que
- * sincroniza la sesión global con el servidor: el rol y el estado vigentes vienen de aquí.
- */
+/** Perfil del usuario activo, incluida la cuota restante de un invitado. */
 export function useProfile(): UseQueryResult<Profile> {
   const enabled = useSessionStore((state) => state.session.status === 'signedIn');
   return useQuery({
     queryKey: queryRoots.profile,
-    queryFn: async ({ signal }) => {
-      const profile = await fetchProfile({ signal });
-      useSessionStore.getState().updateUser(profile);
-      return profile;
-    },
+    queryFn: ({ signal }) => fetchProfile({ signal }),
     enabled,
   });
+}
+
+/** Sincroniza el rol y estado vigentes de la sesión global cuando llega el perfil del servidor. */
+export function useSyncSessionWithProfile(): void {
+  const { data } = useProfile();
+  useEffect(() => {
+    if (data) useSessionStore.getState().updateUser(data);
+  }, [data]);
 }
 
 export function useStartGuest(): UseMutationResult<AuthResult, Error, void> {
