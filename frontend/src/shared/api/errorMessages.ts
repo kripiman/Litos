@@ -1,4 +1,5 @@
 import { pluralize } from '@/shared/lib/format';
+import { GUEST_RECOGNITION_LIMIT } from '@/shared/model/user';
 import {
   getBlockingRockCount,
   getConflictField,
@@ -50,7 +51,7 @@ export function describeError(error: unknown): string {
 
   switch (error.code) {
     case 'GUEST_LIMIT_REACHED':
-      return 'Usaste los 10 reconocimientos de la sesión de invitado. Crea una cuenta para seguir reconociendo rocas sin límite.';
+      return `Usaste los ${GUEST_RECOGNITION_LIMIT} reconocimientos de la sesión de invitado. Crea una cuenta para seguir reconociendo rocas sin límite.`;
     case '422_NON_SPECIMEN_IMAGE':
       return 'La imagen no parece una roca ni un mineral. Prueba con una foto más cercana y bien iluminada de la muestra.';
     case 'TOO_MANY_LOGIN_ATTEMPTS':

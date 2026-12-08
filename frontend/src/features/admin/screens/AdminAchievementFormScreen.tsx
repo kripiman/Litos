@@ -142,11 +142,19 @@ function AchievementEditor({ achievement, onDone }: EditorProps): ReactElement {
       </Section>
 
       <Section title="Regla de desbloqueo">
+        {achievement && form.conditionType === null ? (
+          <Banner
+            tone="notice"
+            title="Tipo de condición no reconocido"
+            message="Esta versión de la app no reconoce el tipo guardado. Elige uno antes de guardar."
+          />
+        ) : null}
         <ChoiceChips
           label="Qué se cuenta"
           options={CONDITION_OPTIONS}
           selected={form.conditionType}
           onChange={(value) => set('conditionType', value)}
+          error={errors.conditionType}
         />
         {form.conditionType === 'CATEGORY_SPECIMENS' ? (
           <QueryBoundary

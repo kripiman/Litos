@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
+import { GUEST_RECOGNITION_LIMIT } from '@/shared/model/user';
 import { ApiError } from '../ApiError';
 import { describeError, isTransientError, minutesFromSeconds } from '../errorMessages';
 
@@ -7,7 +8,9 @@ const httpError = (status: number, code: string, details: unknown = null): ApiEr
 
 describe('describeError', () => {
   it('explica el límite de invitado y ofrece la salida', () => {
-    expect(describeError(httpError(403, 'GUEST_LIMIT_REACHED'))).toContain('Crea una cuenta');
+    const message = describeError(httpError(403, 'GUEST_LIMIT_REACHED'));
+    expect(message).toContain(String(GUEST_RECOGNITION_LIMIT));
+    expect(message).toContain('Crea una cuenta');
   });
 
   it('indica cuántos minutos esperar tras demasiados intentos de login', () => {

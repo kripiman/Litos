@@ -10,9 +10,9 @@ import { Button } from '@/shared/ui/Button';
 import { QueryScreen } from '@/shared/ui/QueryBoundary';
 import { Screen } from '@/shared/ui/Screen';
 import { TextField } from '@/shared/ui/TextField';
-import type { ProfileChanges } from '../api';
+import { changesBetween, formFrom, type ProfileForm } from '../profileForm';
 import { useUpdateProfile } from '../queries';
-import { type ProfileForm, type ProfileFormField, profileFormSchema } from '../validation';
+import { type ProfileFormField, profileFormSchema } from '../validation';
 
 /** Campo del backend que informa un 409 → campo del formulario. */
 const CONFLICT_FIELDS = { userName: 'userName', phone: 'phone' } as const satisfies Partial<
@@ -24,28 +24,6 @@ const FIELD_ORDER = [
   'userName',
   'phone',
 ] as const satisfies readonly ProfileFormField[];
-
-function formFrom(profile: Profile): ProfileForm {
-  return {
-    displayName: profile.display_name ?? '',
-    userName: profile.userName ?? '',
-    phone: profile.phone ?? '',
-  };
-}
-
-/** Solo se envían los campos que cambiaron y no quedaron vacíos (el backend no admite vaciarlos). */
-function changesBetween(form: ProfileForm, profile: Profile): ProfileChanges {
-  const original = formFrom(profile);
-  const changes: ProfileChanges = {};
-  const displayName = form.displayName.trim();
-  const userName = form.userName.trim();
-  const phone = form.phone.trim();
-  if (displayName !== '' && displayName !== original.displayName)
-    changes.display_name = displayName;
-  if (userName !== '' && userName !== original.userName) changes.userName = userName;
-  if (phone !== '' && phone !== original.phone) changes.phone = phone;
-  return changes;
-}
 
 function ProfileEditor({
   profile,

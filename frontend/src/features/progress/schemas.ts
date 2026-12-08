@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pluralize } from '@/shared/lib/format';
 import { specimenSchema } from '@/shared/model/specimen';
 import { guestQuotaSchema } from '@/shared/model/user';
 
@@ -42,12 +43,24 @@ export const activitySchema = z.discriminatedUnion('type', [
 export type ActivityEvent = z.infer<typeof activitySchema>;
 
 /** Los eventos de un tipo que la app no conoce se omiten en vez de invalidar todo el progreso. */
-const activityListSchema = z.array(z.unknown()).transform((items) =>
-  items.flatMap((item) => {
+const activityListSchema = z.array(z.unknown()).transform((items) => {
+  const valid: ActivityEvent[] = [];
+  for (const item of items) {
     const parsed = activitySchema.safeParse(item);
-    return parsed.success ? [parsed.data] : [];
-  }),
-);
+    if (parsed.success) valid.push(parsed.data);
+  }
+  const dropped = items.length - valid.length;
+  if (dropped > 0 && __DEV__) {
+    const verb = dropped === 1 ? 'Se omitió' : 'Se omitieron';
+    const detail = pluralize(
+      dropped,
+      'evento de actividad no reconocido',
+      'eventos de actividad no reconocidos',
+    );
+    console.warn(`[progress] ${verb} ${detail}.`);
+  }
+  return valid;
+});
 
 export const progressSchema = z.object({
   total_specimens: z.number(),

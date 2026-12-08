@@ -232,11 +232,19 @@ function RockEditor({ rock, onDone }: EditorProps): ReactElement {
             />
           )}
         </QueryBoundary>
+        {rock && form.rarity === null ? (
+          <Banner
+            tone="notice"
+            title="Rareza no reconocida"
+            message="Esta versión de la app no reconoce la rareza guardada. Elige una antes de guardar."
+          />
+        ) : null}
         <ChoiceChips
           label="Rareza"
           options={RARITY_OPTIONS}
           selected={form.rarity}
           onChange={(value) => set('rarity', value)}
+          error={errors.rarity}
         />
       </Section>
 

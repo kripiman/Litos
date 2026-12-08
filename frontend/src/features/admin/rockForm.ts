@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { collectFieldErrors, type FieldErrors, type Validation } from '@/shared/lib/formErrors';
-import { isRarity, type Rarity } from '@/shared/lib/labels';
+import { isRarity, type Rarity, rarityValues } from '@/shared/lib/labels';
 import type { Specimen } from '@/shared/model/specimen';
 import type { RockPayload } from './api';
 
@@ -10,7 +10,7 @@ export interface RockFormState {
   description: string;
   categoryId: number | null;
   typeId: number | null;
-  rarity: Rarity;
+  rarity: Rarity | null;
   hardnessMin: string;
   hardnessMax: string;
   luster: string;
@@ -59,6 +59,7 @@ function formSchema(isNew: boolean) {
         .max(5000, 'Máximo 5000 caracteres.'),
       categoryId: z.number({ message: 'Elige una categoría.' }),
       typeId: z.number({ message: 'Elige un tipo.' }),
+      rarity: z.enum(rarityValues, 'Elige una rareza.'),
       // La dureza es obligatoria: sin ella el backend guardaría 1 en la escala de Mohs.
       hardnessMin: z
         .string()
@@ -85,7 +86,7 @@ export function rockFormFrom(rock: Specimen | undefined): RockFormState {
     description: rock?.description ?? '',
     categoryId: rock?.category_id ?? null,
     typeId: rock?.type_id ?? null,
-    rarity: isRarity(rock?.rarity) ? rock.rarity : 'common',
+    rarity: rock === undefined ? 'common' : isRarity(rock.rarity) ? rock.rarity : null,
     hardnessMin: rock?.mohs_hardness_min == null ? '' : String(rock.mohs_hardness_min),
     hardnessMax: rock?.mohs_hardness_max == null ? '' : String(rock.mohs_hardness_max),
     luster: rock?.luster ?? '',
@@ -117,7 +118,7 @@ export function validateRockForm(
     description: data.description,
     category_id: data.categoryId,
     type_id: data.typeId,
-    rarity: form.rarity,
+    rarity: data.rarity,
     mohs_hardness_min: min,
     mohs_hardness_max: data.hardnessMax === '' ? min : Number(data.hardnessMax),
     magnetism: form.magnetism,

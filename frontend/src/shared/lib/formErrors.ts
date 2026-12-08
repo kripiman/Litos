@@ -21,17 +21,6 @@ export function collectFieldErrors<Field extends string>(error: z.ZodError): Fie
   return errors;
 }
 
-/** Valida un formulario con su esquema; el esquema puede transformar los valores en el cuerpo. */
-export function parseForm<Schema extends z.ZodType, Field extends string>(
-  schema: Schema,
-  values: z.input<Schema>,
-): Validation<z.output<Schema>, Field> {
-  const parsed = schema.safeParse(values);
-  return parsed.success
-    ? { ok: true, payload: parsed.data }
-    : { ok: false, errors: collectFieldErrors<Field>(parsed.error) };
-}
-
 /**
  * Traduce un 409 del backend (`details.field`) al campo del formulario que lo causó, con el
  * mismo texto que usa el resto de la app. `fieldFor` asocia el campo del backend al del form.
