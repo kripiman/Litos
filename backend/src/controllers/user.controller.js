@@ -1,4 +1,4 @@
-const { UserPreference, CollectionItem, Specimen } = require('../models');
+const { UserPreference, CollectionItem, Specimen, sequelize } = require('../models');
 const GuestQuotaService = require('../services/guest_quota.service');
 const { ERROR_CODES } = require('../config/constants');
 const { AppError } = require('../utils/app_error');
@@ -53,15 +53,7 @@ const updateProfile = async (req, res, next) => {
 const getPreferences = async (req, res, next) => {
   try {
     const userId = req.user.id;
-    let preferences = await UserPreference.findByPk(userId);
-
-    if (!preferences) {
-      preferences = await UserPreference.create({
-        user_id: userId,
-        language: 'es',
-        theme: 'system'
-      });
-    }
+    const preferences = (await UserPreference.findByPk(userId)) || UserPreference.build({ user_id: userId });
 
     return successResponse(res, preferences, 'User preferences retrieved successfully');
   } catch (error) {
@@ -74,17 +66,20 @@ const updatePreferences = async (req, res, next) => {
     const userId = req.user.id;
     const { language, theme, reduce_animations, push_notifications } = req.body;
 
-    let preferences = await UserPreference.findByPk(userId);
-    if (!preferences) {
-      preferences = await UserPreference.create({ user_id: userId });
-    }
+    const preferences = await sequelize.transaction(async (transaction) => {
+      const [record] = await UserPreference.findOrCreate({
+        where: { user_id: userId },
+        transaction
+      });
 
-    if (language !== undefined) preferences.language = language;
-    if (theme !== undefined) preferences.theme = theme;
-    if (reduce_animations !== undefined) preferences.reduce_animations = reduce_animations;
-    if (push_notifications !== undefined) preferences.push_notifications = push_notifications;
+      if (language !== undefined) record.language = language;
+      if (theme !== undefined) record.theme = theme;
+      if (reduce_animations !== undefined) record.reduce_animations = reduce_animations;
+      if (push_notifications !== undefined) record.push_notifications = push_notifications;
 
-    await preferences.save();
+      await record.save({ transaction });
+      return record;
+    });
 
     return successResponse(res, preferences, 'User preferences updated successfully');
   } catch (error) {

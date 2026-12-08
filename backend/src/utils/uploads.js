@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { AppError } = require('./app_error');
+const logger = require('./logger');
 const { ERROR_CODES } = require('../config/constants');
 
 // Private images are kept out of shared caches and never sniffed into another type.
@@ -49,6 +50,32 @@ const removeStoredImage = async (url, { urlPrefix, directory }) => {
   }
   const file = path.resolve(process.cwd(), directory, path.basename(url));
   await fs.promises.unlink(file).catch(() => {});
+};
+
+/**
+ * Deletes stored files from `directory`, using only the basename of each entry.
+ * Missing files (ENOENT) are ignored; other failures are logged without throwing.
+ * @param {string} directory
+ * @param {Array<string|null|undefined>} names
+ * @returns {Promise<void>}
+ */
+const removeStoredFiles = async (directory, names) => {
+  const root = path.resolve(process.cwd(), directory);
+  await Promise.all(
+    names.map(async (name) => {
+      const base = typeof name === 'string' ? path.basename(name) : '';
+      if (!base || base === '.' || base === '..') {
+        return;
+      }
+      try {
+        await fs.promises.unlink(path.join(root, base));
+      } catch (error) {
+        if (error.code !== 'ENOENT') {
+          logger.error(`[Uploads] Could not remove stored file '${base}':`, error.message);
+        }
+      }
+    })
+  );
 };
 
 /**
@@ -102,5 +129,6 @@ const sendStoredImage = async (res, directory, stored) => {
 module.exports = {
   removeUploadedFiles,
   removeStoredImage,
+  removeStoredFiles,
   sendStoredImage
 };

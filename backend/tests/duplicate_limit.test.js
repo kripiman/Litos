@@ -1,6 +1,6 @@
 const request = require('supertest');
 const env = require('../src/config/env');
-const { duplicateAnswers } = require('../src/middlewares/duplicate_limit.middleware');
+const { registrationDuplicates, profileDuplicates } = require('../src/middlewares/duplicate_limit.middleware');
 const logger = require('../src/utils/logger');
 const { User } = require('../src/models');
 const { createApp, auth, registerUser, createGuest, uniqueEmail } = require('./helpers');
@@ -10,7 +10,8 @@ const LIMIT = 10;
 const PASSWORD = 'Password123!';
 
 describe('Requests rejected because the data already belongs to someone else', () => {
-  const realClock = duplicateAnswers.now;
+  const realRegistrationClock = registrationDuplicates.now;
+  const realProfileClock = profileDuplicates.now;
 
   // The tests play different client addresses through X-Forwarded-For, as behind a proxy.
   const createAppBehindProxy = () => {
@@ -42,11 +43,13 @@ describe('Requests rejected because the data already belongs to someone else', (
   };
 
   beforeEach(() => {
-    duplicateAnswers.reset();
+    registrationDuplicates.reset();
+    profileDuplicates.reset();
   });
 
   afterEach(() => {
-    duplicateAnswers.now = realClock;
+    registrationDuplicates.now = realRegistrationClock;
+    profileDuplicates.now = realProfileClock;
     jest.restoreAllMocks();
   });
 
@@ -104,19 +107,41 @@ describe('Requests rejected because the data already belongs to someone else', (
     await register({ email: taken.email }).expect(429);
   });
 
-  test('every way of registering, and the profile, share one counter', async () => {
-    const taken = await registerUser(app, { userName: `owner_${Date.now().toString(36)}` });
-    const editor = await registerUser(app);
+  test('every way of registering shares one counter', async () => {
+    const taken = await registerUser(app);
 
-    for (const path of ['/auth/register', '/auth/registro', '/api/user/register', '/api/user/registro']) {
-      await register({ email: taken.email }, { path }).expect(409);
-      await register({ email: taken.email }, { path }).expect(409);
+    const routes = ['/auth/register', '/auth/registro', '/api/user/register', '/api/user/registro'];
+    for (let attemptNumber = 0; attemptNumber < LIMIT; attemptNumber += 1) {
+      await register({ email: taken.email }, { path: routes[attemptNumber % routes.length] }).expect(409);
     }
-    await editProfile(editor.token, { userName: taken.user.userName }).expect(409);
-    await editProfile(editor.token, { userName: taken.user.userName }).expect(409);
 
     await register({ email: taken.email }, { path: '/api/user/registro' }).expect(429);
-    await editProfile(editor.token, { display_name: 'Nuevo nombre' }).expect(429);
+  });
+
+  test('profile edits have their own counter per client address, shared by every account', async () => {
+    const taken = await registerUser(app, { userName: `owner_${Date.now().toString(36)}` });
+    const first = await registerUser(app);
+    const throwaway = await registerUser(app);
+
+    for (let attemptNumber = 1; attemptNumber <= LIMIT; attemptNumber += 1) {
+      await editProfile(first.token, { userName: taken.user.userName }, '10.0.0.1').expect(409);
+    }
+
+    // A fresh account from the same address does not get a new budget.
+    await editProfile(throwaway.token, { userName: taken.user.userName }, '10.0.0.1').expect(429);
+    await editProfile(first.token, { display_name: 'Otro IP' }, '10.0.0.2').expect(200);
+    expect([...profileDuplicates.entries.keys()]).toEqual(['10.0.0.1']);
+  });
+
+  test('exhausting registration from an IP does not block profile edits of an authenticated user from the same IP', async () => {
+    const taken = await registerUser(app, { userName: `nat_${Date.now().toString(36)}` });
+    const editor = await registerUser(app);
+
+    await probe(taken.email, LIMIT, { address: '10.0.0.1' });
+    await register({ email: taken.email }, { address: '10.0.0.1' }).expect(429);
+
+    await editProfile(editor.token, { display_name: 'Sin bloqueo' }, '10.0.0.1').expect(200);
+    await editProfile(editor.token, { userName: taken.user.userName }, '10.0.0.1').expect(409);
   });
 
   test('a guest session cannot be used to probe user names from the profile', async () => {
@@ -200,7 +225,7 @@ describe('Requests rejected because the data already belongs to someone else', (
     const taken = await registerUser(app);
     await probe(taken.email, LIMIT);
 
-    expect([...duplicateAnswers.entries.keys()]).toEqual(['10.0.0.1']);
+    expect([...registrationDuplicates.entries.keys()]).toEqual(['10.0.0.1']);
   });
 
   describe('as time goes by', () => {
@@ -209,7 +234,8 @@ describe('Requests rejected because the data already belongs to someone else', (
 
     beforeEach(() => {
       current = start;
-      duplicateAnswers.now = () => current;
+      registrationDuplicates.now = () => current;
+      profileDuplicates.now = () => current;
     });
 
     test('the block ends after the lock time', async () => {

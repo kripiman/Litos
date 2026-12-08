@@ -1,8 +1,11 @@
+const path = require('path');
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
 const env = require('../src/config/env');
 const { User, Analysis } = require('../src/models');
-const { createApp, auth, registerUser, createAdmin, recognize, uniqueEmail, TEST_PASSWORD } = require('./helpers');
+const {
+  createApp, auth, registerUser, createAdmin, recognize, makeImage, storedAnalysisImages, uniqueEmail, TEST_PASSWORD
+} = require('./helpers');
 
 const app = createApp();
 
@@ -127,6 +130,26 @@ describe('Authentication & User Management APIs (HU-01, HU-02, HU-11, HU-15, HU-
 
     // ... and the e-mail can be registered again.
     await request(app).post('/auth/register').send({ email: registeredEmail, password: 'Password123!' }).expect(201);
+  });
+
+  test('DELETE /auth/account removes stored recognition images from disk while keeping analysis rows', async () => {
+    const account = await registerUser(app);
+    await recognize(app, account.token, makeImage(500)).expect(200);
+    await recognize(app, account.token, makeImage(501)).expect(200);
+
+    const analyses = await Analysis.findAll({
+      where: { user_id: account.user.id },
+      attributes: ['id', 'image_file']
+    });
+    const filenames = analyses.map((row) => path.basename(row.image_file));
+    expect(filenames).toHaveLength(2);
+    expect(storedAnalysisImages()).toEqual(expect.arrayContaining(filenames));
+
+    await request(app).delete('/auth/account').set(auth(account.token)).expect(200);
+
+    const remaining = storedAnalysisImages();
+    filenames.forEach((file) => expect(remaining).not.toContain(file));
+    expect(await Analysis.count({ where: { user_id: account.user.id } })).toBe(2);
   });
 
   test('POST /auth/register - Should register user with userName and phone matching class schema', async () => {
