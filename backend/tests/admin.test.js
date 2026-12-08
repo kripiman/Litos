@@ -174,6 +174,29 @@ describe('User management', () => {
       await get(admin.token, '/admin/users/missing-user/collection').expect(400);
     });
 
+    test('total_discovered excludes deactivated specimens while keeping the full collection', async () => {
+      const collector = await registerUser(app);
+      await recognize(app, collector.token, 'quartz').expect(200);
+      await recognize(app, collector.token, 'pyrite').expect(200);
+
+      const beforeCollection = await get(admin.token, `/admin/users/${collector.user.id}/collection`).expect(200);
+      expect(beforeCollection.body.data.total_discovered).toBe(2);
+
+      try {
+        await patch(admin.token, '/rock/pyrite', { is_active: false }).expect(200);
+
+        const collectionRes = await get(admin.token, `/admin/users/${collector.user.id}/collection`).expect(200);
+        expect(collectionRes.body.data.total_discovered).toBe(1);
+        expect(collectionRes.body.data.collection).toHaveLength(2);
+
+        const detailRes = await get(admin.token, `/admin/users/${collector.user.id}`).expect(200);
+        expect(detailRes.body.data.progress.total_discovered).toBe(1);
+        expect(detailRes.body.data.collection).toHaveLength(2);
+      } finally {
+        await patch(admin.token, '/rock/pyrite', { is_active: true }).expect(200);
+      }
+    });
+
     test("GET /admin/users/:id/achievements lists the user's unlocked and locked achievements", async () => {
       const res = await get(admin.token, `/admin/users/${alice.user.id}/achievements`).expect(200);
       expect(res.body.data.unlocked.map((a) => a.code)).toEqual(['FIRST_SCAN']);

@@ -38,6 +38,13 @@ const METRICS = {
 
   [CONDITION.UNIQUE_SPECIMENS]: (userId, achievement, transaction) => CollectionItem.count({
     where: { user_id: userId },
+    include: [{
+      model: Specimen,
+      as: 'specimen',
+      required: true,
+      attributes: [],
+      where: { is_active: true }
+    }],
     transaction
   }),
 
@@ -54,7 +61,7 @@ const METRICS = {
         as: 'specimen',
         required: true,
         attributes: [],
-        where: { category_id: categoryId }
+        where: { category_id: categoryId, is_active: true }
       }],
       transaction
     });

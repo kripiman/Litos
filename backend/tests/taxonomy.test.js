@@ -298,4 +298,41 @@ describe('Taxonomy consistency', () => {
     const progress = await request(app).get('/collection/progress').set(auth((await registerUser(app, { email: uniqueEmail() })).token)).expect(200);
     expect(progress.body.data.categories[name]).toMatchObject({ total: 0, discovered: 0 });
   });
+
+  test('a category referenced by a CATEGORY_SPECIMENS achievement cannot be deleted', async () => {
+    const admin = await createAdmin();
+    const suffix = Date.now().toString(36);
+    const created = await request(app)
+      .post('/category')
+      .set(auth(admin.token))
+      .send({ name: `guarded ${suffix}` })
+      .expect(201);
+    const categoryId = created.body.data.id;
+
+    const achievement = await request(app)
+      .post('/admin/achievements')
+      .set(auth(admin.token))
+      .send({
+        code: `CAT_GUARD_${suffix}`.toUpperCase(),
+        title: 'Categoría protegida',
+        description: 'Requiere rocas de esta categoría',
+        condition_type: 'CATEGORY_SPECIMENS',
+        condition_value: String(categoryId),
+        required_count: 1
+      })
+      .expect(201);
+
+    const blocked = await request(app).delete(`/category/${categoryId}`).set(auth(admin.token)).expect(400);
+    expect(blocked.body).toMatchObject({
+      success: false,
+      statusCode: 400,
+      errorCode: '400_VALIDATION_ERROR',
+      details: { achievement_count: 1 }
+    });
+    expect(await Category.findByPk(categoryId)).not.toBeNull();
+
+    // Achievements can only be deactivated, so a deactivated one no longer holds the category.
+    await request(app).delete(`/admin/achievements/${achievement.body.data.id}`).set(auth(admin.token)).expect(200);
+    await request(app).delete(`/category/${categoryId}`).set(auth(admin.token)).expect(200);
+  });
 });

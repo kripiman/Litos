@@ -98,7 +98,7 @@ const getUserCollection = async (req, res, next) => {
 
     return successResponse(res, {
       user: presentUser(user),
-      total_discovered: collection.length,
+      total_discovered: collection.filter((item) => item.specimen && item.specimen.is_active).length,
       collection
     }, 'User collection retrieved successfully');
   } catch (error) {
