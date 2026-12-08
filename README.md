@@ -45,6 +45,39 @@ mv .env rock.sqlite rock.sqlite-shm rock.sqlite-wal uploads backend/
 
 Mueve `rock.sqlite` junto con sus archivos `-shm` y `-wal`: guardan datos que todavía no pasan al archivo principal. Después reinstala las dependencias con `cd backend && npm install`.
 
+## Contenedores
+
+La API y el sitio web también corren en contenedores, desde la raíz del repositorio:
+
+```bash
+cp backend/.env.example backend/.env   # JWT_SECRET de 32 caracteres o más, ADMIN_PASSWORD propia y CORS_ORIGINS
+docker compose up --build              # API en :8080 y sitio en :3000 (con Podman: podman-compose up --build)
+```
+
+Compose arranca la API en modo producción, así que rechaza los valores de ejemplo de `.env.example` y pide `CORS_ORIGINS` (por ejemplo `http://localhost:3000`). Un secreto se genera con `openssl rand -hex 32`. La base SQLite y las fotos quedan en los volúmenes `litos-db` y `litos-uploads`: `docker compose down` los conserva y `docker compose down -v` los borra.
+
+Las dos imágenes usan Node 22.23.5 sobre Alpine 3.25, fijado por digest, corren con el usuario `node` y no llevan npm ni las herramientas que solo sirven para instalar. La app de Expo no va en un contenedor: corre en el teléfono.
+
+## Integración continua
+
+El flujo está en [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
+
+| Evento | Qué corre |
+|---|---|
+| Pull request a `main` | Pruebas del backend, de la app y del sitio, build del sitio, revisión de seguridad, y construcción y escaneo de las dos imágenes. No publica nada. |
+| Push a `main` | Lo mismo, y publica las imágenes en GitHub Container Registry con las etiquetas `main` y `sha-<commit>`. |
+| Tag `v*` | Lo mismo, con la versión como etiqueta (`v1.1.0` publica `1.1.0`). |
+
+Las imágenes se construyen solo si pasan los cuatro jobs anteriores, y se publican solo si Trivy no encuentra vulnerabilidades altas o críticas con arreglo disponible. La revisión de seguridad corre `npm audit` sobre las dependencias de producción de las tres carpetas y gitleaks sobre los commits. `npm audit` acepta una sola excepción, `tar` en el backend: llega por `sqlite3`, solo se usa al instalarlo, no hay versión de `sqlite3` compatible con la que trae el arreglo, y la imagen de la API lo borra. Dependabot propone cada semana las actualizaciones de npm, de las imágenes base y de las acciones.
+
+Para volver a una versión anterior se despliega la imagen con la etiqueta de esa versión, que sigue en el registro.
+
+Lo siguiente se configura en GitHub y no desde el repositorio:
+
+- Protección de `main`: cambios solo por pull request, con los jobs del flujo como checks obligatorios y una aprobación. En un repositorio privado de una cuenta gratuita GitHub no la aplica; hace falta que el repositorio sea público o tener GitHub Pro.
+- Entorno `production` con aprobación manual antes de desplegar: tiene la misma restricción, y hoy no hay un servidor para la API.
+- Sitio web: Vercel, con Root Directory `web`, despliega una vista previa por pull request y producción con cada push a `main`. La variable de repositorio `NEXT_PUBLIC_SITE_URL` fija la URL pública dentro de la imagen del sitio.
+
 ## Credenciales
 
 El repositorio no incluye contraseñas reales. El administrador inicial se crea al primer arranque del backend con `ADMIN_EMAIL` y `ADMIN_PASSWORD` de `backend/.env`. Las cuentas de usuario se crean desde la app, y un invitado entra con "Probar sin cuenta". Los detalles están en [`frontend/README.md`](frontend/README.md#credenciales-y-roles-de-prueba).
