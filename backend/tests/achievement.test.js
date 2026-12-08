@@ -266,7 +266,8 @@ describe('Achievements administration', () => {
       const patched = await request(app).patch(`/admin/achievements/${id}`).set(auth(admin.token)).send({ title: 'Editado', xp_reward: 10 }).expect(200);
       expect(patched.body.data).toMatchObject({ title: 'Editado', xp_reward: 10, required_count: 5 });
 
-      const put = await request(app).put(`/admin/achievements/${id}`).set(auth(admin.token)).send({ required_count: 7, code: 'OTHER_CODE' }).expect(200);
+      await request(app).put(`/admin/achievements/${id}`).set(auth(admin.token)).send({ required_count: 7, code: 'OTHER_CODE' }).expect(400);
+      const put = await request(app).put(`/admin/achievements/${id}`).set(auth(admin.token)).send({ required_count: 7 }).expect(200);
       expect(put.body.data).toMatchObject({ required_count: 7, code });
 
       // Changing the rule is checked as a whole.

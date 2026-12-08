@@ -12,6 +12,7 @@ const {
   progressQuery,
   updateCollectionItemSchema
 } = require('../validations/collection.validation');
+const { specimenIdParams } = require('../validations/common.validation');
 
 const router = Router();
 
@@ -22,7 +23,7 @@ router.use(requireAuth);
 router.get('/', validate(listCollectionQuery, 'query'), getCollection);
 // Declared before '/:specimenId' so "progress" is not read as a specimen id.
 router.get('/progress', validate(progressQuery, 'query'), getProgress);
-router.get('/:specimenId', getCollectionItem);
-router.patch('/:specimenId', validate(updateCollectionItemSchema), updateCollectionItem);
+router.get('/:specimenId', validate(specimenIdParams, 'params'), getCollectionItem);
+router.patch('/:specimenId', validate(specimenIdParams, 'params'), validate(updateCollectionItemSchema), updateCollectionItem);
 
 module.exports = router;

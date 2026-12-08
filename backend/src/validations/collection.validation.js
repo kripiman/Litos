@@ -20,7 +20,7 @@ const updateCollectionItemSchema = atLeastOneField(
     custom_image_url: imageReference('custom_image_url must be an http(s) URL or a path starting with "/"')
       .nullable()
       .optional()
-  }),
+  }).strict(),
   'At least one field (notes, is_favorite, custom_image_url) is required'
 );
 

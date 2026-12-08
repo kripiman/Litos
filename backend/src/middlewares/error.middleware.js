@@ -1,3 +1,4 @@
+const { STATUS_CODES } = require('http');
 const { errorResponse } = require('../utils/response_formatter');
 const { AppError } = require('../utils/app_error');
 const logger = require('../utils/logger');
@@ -58,7 +59,7 @@ const errorHandler = async (err, req, res, next) => {
   }
 
   if (!exposeMessage) {
-    message = statusCode >= 500 ? INTERNAL_ERROR_MESSAGE : (message || INTERNAL_ERROR_MESSAGE);
+    message = statusCode >= 500 ? INTERNAL_ERROR_MESSAGE : (STATUS_CODES[statusCode] || INTERNAL_ERROR_MESSAGE);
   }
 
   // A rejected request must not leave its uploaded image behind. It is removed before the

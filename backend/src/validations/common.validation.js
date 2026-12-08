@@ -2,6 +2,8 @@ const { z } = require('zod');
 
 // Query-string parameters are always text; empty values are treated as "not provided".
 const emptyToUndefined = (value) => (value === '' || value === null ? undefined : value);
+// Forms send an empty string to clear an optional field.
+const emptyToNull = (value) => (value === '' ? null : value);
 
 /** Optional integer query parameter. Rejects text that is not a whole number. */
 const queryInt = ({ min = 1, max } = {}) => {
@@ -67,8 +69,17 @@ const imageReference = (message) => z.string().trim().max(500).regex(IMAGE_REFER
 /** Makes an update schema fail when the request carries no field at all. */
 const atLeastOneField = (schema, message) => schema.refine((data) => Object.keys(data).length > 0, { message });
 
+const uuidParam = z.string().uuid();
+const slugParam = z.string().regex(/^[A-Za-z0-9_-]{1,100}$/);
+
+const uuidIdParams = z.object({ id: uuidParam });
+const slugIdParams = z.object({ id: slugParam });
+const analysisIdParams = z.object({ analysisId: uuidParam });
+const specimenIdParams = z.object({ specimenId: slugParam });
+
 module.exports = {
   emptyToUndefined,
+  emptyToNull,
   queryInt,
   queryBoolean,
   queryText,
@@ -77,5 +88,9 @@ module.exports = {
   optionalPaginationShape,
   strictInteger,
   imageReference,
-  atLeastOneField
+  atLeastOneField,
+  uuidIdParams,
+  slugIdParams,
+  analysisIdParams,
+  specimenIdParams
 };

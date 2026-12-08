@@ -98,6 +98,12 @@ describe('Authentication & User Management APIs (HU-01, HU-02, HU-11, HU-15, HU-
     expect(res.body.data.theme).toBe('dark');
     expect(res.body.data.reduce_animations).toBe(true);
     expect(res.body.data.language).toBe('en');
+
+    await request(app)
+      .put('/user/preferences')
+      .set('Authorization', `Bearer ${registeredToken}`)
+      .send({ typo: 1 })
+      .expect(400);
   });
 
   test('DELETE /auth/account - Should soft delete user account (HU-17)', async () => {
@@ -149,10 +155,11 @@ describe('Authentication & User Management APIs (HU-01, HU-02, HU-11, HU-15, HU-
 
 describe('Registration rules', () => {
   test('nobody can obtain privileges through the registration payload', async () => {
+    const email = uniqueEmail('sneaky');
     const res = await request(app)
       .post('/auth/register')
       .send({
-        email: uniqueEmail('sneaky'),
+        email,
         password: TEST_PASSWORD,
         role: 'admin',
         role_id: 3,
@@ -161,18 +168,10 @@ describe('Registration rules', () => {
         experience_points: 99999,
         token_version: 50
       })
-      .expect(201);
+      .expect(400);
 
-    expect(res.body.data.user.role).toBe('user');
-    expect(res.body.data.user.is_anonymous).toBe(false);
-    expect(res.body.data.user.experience_points).toBe(0);
-
-    const stored = await User.findByPk(res.body.data.user.id);
-    expect(stored.role).toBe('user');
-    expect(stored.role_id).toBe(2);
-    expect(stored.token_version).toBe(1);
-
-    await request(app).get('/admin/users').set(auth(res.body.data.token)).expect(403);
+    expect(res.body.errorCode).toBe('400_VALIDATION_ERROR');
+    expect(await User.findOne({ where: { email } })).toBeNull();
   });
 
   test('the role name and role_id are assigned consistently for every kind of account', async () => {
@@ -400,12 +399,7 @@ describe('Profile', () => {
       .set(auth(account.token))
       .send({
         display_name: 'Nuevo Nombre',
-        avatar_url: 'https://example.com/me.png',
-        role: 'admin',
-        role_id: 3,
-        status: 'banned',
-        is_anonymous: true,
-        experience_points: 5000
+        avatar_url: 'https://example.com/me.png'
       })
       .expect(200);
 
@@ -413,16 +407,57 @@ describe('Profile', () => {
     expect(res.body.data.avatar_url).toBe('https://example.com/me.png');
     expect(res.body.data.role).toBe('user');
 
+    await request(app)
+      .patch('/user/profile')
+      .set(auth(account.token))
+      .send({
+        display_name: 'Blocked',
+        role: 'admin',
+        role_id: 3,
+        status: 'banned',
+        is_anonymous: true,
+        experience_points: 5000
+      })
+      .expect(400);
+
     const stored = await User.findByPk(account.user.id);
+    expect(stored.display_name).toBe('Nuevo Nombre');
     expect(stored.role).toBe('user');
     expect(stored.status).toBe('active');
     expect(stored.is_anonymous).toBe(false);
     expect(stored.experience_points).toBe(0);
     await request(app).get('/admin/stats').set(auth(account.token)).expect(403);
 
-    // Nothing updatable in the payload.
     await request(app).patch('/user/profile').set(auth(account.token)).send({ role: 'admin' }).expect(400);
     await request(app).patch('/user/profile').set(auth(account.token)).send({}).expect(400);
+  });
+
+  test('PATCH /user/profile clears a saved phone with null or empty string', async () => {
+    const phone = `+569${Date.now().toString().slice(-8)}`;
+    const account = await registerUser(app, { phone });
+    expect(account.user.phone).toBe(phone);
+
+    const cleared = await request(app)
+      .patch('/user/profile')
+      .set(auth(account.token))
+      .send({ phone: null })
+      .expect(200);
+    expect(cleared.body.data.phone).toBeNull();
+    expect((await User.findByPk(account.user.id)).phone).toBeNull();
+
+    await request(app)
+      .patch('/user/profile')
+      .set(auth(account.token))
+      .send({ phone })
+      .expect(200);
+
+    const clearedEmpty = await request(app)
+      .patch('/user/profile')
+      .set(auth(account.token))
+      .send({ phone: '' })
+      .expect(200);
+    expect(clearedEmpty.body.data.phone).toBeNull();
+    expect((await User.findByPk(account.user.id)).phone).toBeNull();
   });
 
   test('profile changes that collide with another account are refused', async () => {

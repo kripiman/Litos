@@ -66,6 +66,43 @@ const upload = createImageUpload(env.UPLOAD_DIR, 5);
 // Reference pictures attached to catalog entries, sent together with the rock's data.
 const rockImageUpload = createImageUpload(env.SPECIMEN_UPLOAD_DIR, 60);
 
+// Leading bytes of each accepted format; the declared MIME type alone is client-controlled.
+const IMAGE_SIGNATURES = {
+  '.jpg': (head) => head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff,
+  '.png': (head) => head.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
+  '.webp': (head) => head.toString('ascii', 0, 4) === 'RIFF' && head.toString('ascii', 8, 12) === 'WEBP'
+};
+
+const readHead = async (filePath, length) => {
+  const handle = await fs.promises.open(filePath, 'r');
+  try {
+    const { buffer, bytesRead } = await handle.read(Buffer.alloc(length), 0, length, 0);
+    return buffer.subarray(0, bytesRead);
+  } finally {
+    await handle.close();
+  }
+};
+
+/**
+ * Rejects an uploaded file whose content is not the image format it was declared as.
+ * Runs right after Multer; the error handler deletes the stored file.
+ */
+const verifyImageSignature = async (req, res, next) => {
+  if (!req.file) {
+    return next();
+  }
+  try {
+    const head = await readHead(req.file.path, 12);
+    const matches = IMAGE_SIGNATURES[ALLOWED_IMAGE_EXTENSIONS[req.file.mimetype]];
+    if (!matches || head.length < 12 || !matches(head)) {
+      return next(new AppError(400, 'Invalid file format. Only JPEG, PNG, and WebP images are allowed.', ERROR_CODES.VALIDATION_ERROR));
+    }
+    return next();
+  } catch (error) {
+    return next(error);
+  }
+};
+
 /**
  * Exposes an uploaded catalog picture to the body validation as the rock's image,
  * so a rock can be described either with an image URL or with an image file.
@@ -84,5 +121,6 @@ const attachUploadedRockImage = (req, res, next) => {
 module.exports = {
   upload,
   rockImageUpload,
-  attachUploadedRockImage
+  attachUploadedRockImage,
+  verifyImageSignature
 };

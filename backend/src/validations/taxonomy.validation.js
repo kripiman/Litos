@@ -17,13 +17,13 @@ const descriptionField = z.string().trim().max(500, 'Description must be at most
 const createTaxonomySchema = z.object({
   name: nameField,
   description: descriptionField.optional().nullable()
-});
+}).strict();
 
 const updateTaxonomySchema = atLeastOneField(
   z.object({
     name: nameField.optional(),
     description: descriptionField.optional().nullable()
-  }),
+  }).strict(),
   'At least one field (name, description) is required'
 );
 

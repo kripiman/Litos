@@ -24,13 +24,13 @@ const changeRoleSchema = z.object({
   role: z.enum([USER_ROLES.USER, USER_ROLES.ADMIN], {
     error: `role must be one of: ${USER_ROLES.USER}, ${USER_ROLES.ADMIN}`
   })
-});
+}).strict();
 
 const changeStatusSchema = z.object({
   status: z.enum(Object.values(USER_STATUS), {
     error: `status must be one of: ${Object.values(USER_STATUS).join(', ')}`
   })
-});
+}).strict();
 
 const statsQuery = z.object({
   top: queryInt({ min: 1, max: 50 })

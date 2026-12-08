@@ -367,10 +367,10 @@ describe('Administrator account', () => {
 
   test('the administrator cannot be created through the public registration', async () => {
     const email = uniqueEmail('wannabe');
-    const res = await request(app)
+    await request(app)
       .post('/auth/register')
       .send({ email, password: 'Password123!', role: 'admin' })
-      .expect(201);
-    expect(res.body.data.user.role).toBe('user');
+      .expect(400);
+    expect(await User.findOne({ where: { email } })).toBeNull();
   });
 });

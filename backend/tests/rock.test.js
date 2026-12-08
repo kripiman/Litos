@@ -195,16 +195,16 @@ describe('Rock catalog administration (/rock and classroom aliases /api/rock)', 
         .expect(200);
     });
 
-    test('fields outside the catalog schema are ignored', async () => {
+    test('fields outside the catalog schema are rejected', async () => {
+      const payload = newRock({ is_deleted: true, is_active: false, deleted_at: '2020-01-01', category: 'whatever' });
       const res = await request(app)
         .post('/rock')
         .set(auth(admin.token))
-        .send(newRock({ is_deleted: true, is_active: false, deleted_at: '2020-01-01', category: 'whatever' }))
-        .expect(201);
+        .send(payload)
+        .expect(400);
 
-      expect(res.body.rock.is_deleted).toBe(false);
-      expect(res.body.rock.is_active).toBe(true);
-      expect(res.body.rock.category).toBe('igneous_rock');
+      expect(res.body.errorCode).toBe('400_VALIDATION_ERROR');
+      expect(await Specimen.findOne({ where: { scientific_name: payload.scientificName } })).toBeNull();
     });
   });
 
@@ -231,11 +231,22 @@ describe('Rock catalog administration (/rock and classroom aliases /api/rock)', 
       let req = request(app).post('/rock').set(auth(admin.token));
       fields(rock).forEach(([key, value]) => { req = req.field(key, String(value)); });
       const res = await req
-        .attach('image', Buffer.from('<script>alert(1)</script>'), { filename: 'evil.html', contentType: 'image/jpeg' })
+        .attach('image', fs.readFileSync(makeImage(200)), { filename: 'evil.html', contentType: 'image/jpeg' })
         .expect(201);
 
       expect(res.body.rock.full_image_url).toMatch(/\.jpg$/);
       expect(res.body.rock.full_image_url).not.toMatch(/html/);
+    });
+
+    test('a file whose bytes are not the declared image type is rejected and nothing is left on disk', async () => {
+      const before = storedSpecimenImages().length;
+      const rock = newRock({ imgUrl: undefined });
+      let req = request(app).post('/rock').set(auth(admin.token));
+      fields(rock).forEach(([key, value]) => { req = req.field(key, String(value)); });
+      await req
+        .attach('image', Buffer.from('<script>alert(1)</script>'), { filename: 'evil.jpg', contentType: 'image/jpeg' })
+        .expect(400);
+      expect(storedSpecimenImages()).toHaveLength(before);
     });
 
     test('files that are not images are rejected and nothing is left on disk', async () => {
@@ -288,6 +299,7 @@ describe('Rock catalog administration (/rock and classroom aliases /api/rock)', 
       expect(res.body.success).toBe(true);
       expect(res.body.rock.id).toBe(createdRockId);
       await request(app).get('/rock/does_not_exist').expect(404);
+      await request(app).get('/rock/%20').expect(400);
     });
 
     test('rocks can be filtered by type and by category (ids or names)', async () => {
@@ -372,6 +384,28 @@ describe('Rock catalog administration (/rock and classroom aliases /api/rock)', 
       await request(app).patch(`/rock/${createdRockId}`).set(auth(admin.token)).send({}).expect(400);
       await request(app).patch(`/rock/${createdRockId}`).set(auth(admin.token)).send({ mohs_hardness_min: 9 }).expect(400);
       await request(app).patch('/rock/does_not_exist').set(auth(admin.token)).send({ description: 'x' }).expect(404);
+    });
+
+    test('multipart PATCH clearing optional text fields stores null', async () => {
+      const created = await request(app)
+        .post('/rock')
+        .set(auth(admin.token))
+        .send(newRock({ luster: 'Vítreo', color_description: 'Negro', streak_color: 'Blanca', chemical_formula: 'SiO2' }))
+        .expect(201);
+      const id = created.body.rock.id;
+
+      const res = await request(app)
+        .patch(`/rock/${id}`)
+        .set(auth(admin.token))
+        .field('luster', '')
+        .field('color_description', '')
+        .field('streak_color', '')
+        .field('chemical_formula', '')
+        .expect(200);
+
+      const cleared = { luster: null, color_description: null, streak_color: null, chemical_formula: null };
+      expect(res.body.rock).toMatchObject(cleared);
+      expect(await Specimen.findByPk(id)).toMatchObject(cleared);
     });
 
     test('a partial update does not overwrite fields that were not sent', async () => {

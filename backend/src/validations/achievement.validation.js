@@ -47,7 +47,7 @@ const createAchievementSchema = z.object({
   required_count: achievementFields.required_count.optional().default(1),
   xp_reward: achievementFields.xp_reward.optional().default(50),
   is_active: achievementFields.is_active.default(true)
-});
+}).strict();
 
 // The code identifies the achievement and cannot be changed afterwards.
 const updateAchievementSchema = atLeastOneField(
@@ -61,7 +61,7 @@ const updateAchievementSchema = atLeastOneField(
     required_count: achievementFields.required_count.optional(),
     xp_reward: achievementFields.xp_reward.optional(),
     is_active: achievementFields.is_active.optional()
-  }),
+  }).strict(),
   'At least one field to update is required'
 );
 
