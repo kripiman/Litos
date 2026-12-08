@@ -1,5 +1,16 @@
 # ProjectDSM: reconocimiento de rocas y minerales
 
+[![CI](https://github.com/kripiman/ProjectDSM_2026_2/actions/workflows/ci.yml/badge.svg)](https://github.com/kripiman/ProjectDSM_2026_2/actions/workflows/ci.yml)
+![Versión](https://img.shields.io/badge/versi%C3%B3n-1.0.0-2f6f4f)
+[![Licencia: AGPL v3](https://img.shields.io/badge/licencia-AGPL--3.0--or--later-a42e2b)](LICENSE)
+![Node.js 22](https://img.shields.io/badge/Node.js-22-5fa04e?logo=nodedotjs&logoColor=white)
+![Express 5](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-3-003b57?logo=sqlite&logoColor=white)
+![Expo SDK 58](https://img.shields.io/badge/Expo-SDK%2058-000020?logo=expo&logoColor=white)
+![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-compose-2496ed?logo=docker&logoColor=white)
+
 Sistema para reconocer rocas y minerales desde el teléfono. El repositorio tiene tres partes:
 
 | Carpeta | Qué es | Documentación |
@@ -82,6 +93,15 @@ Lo siguiente se configura en GitHub y no desde el repositorio:
 
 El repositorio no incluye contraseñas reales. El administrador inicial se crea al primer arranque del backend con `ADMIN_EMAIL` y `ADMIN_PASSWORD` de `backend/.env`. Las cuentas de usuario se crean desde la app, y un invitado entra con "Probar sin cuenta". Los detalles están en [`frontend/README.md`](frontend/README.md#credenciales-y-roles-de-prueba).
 
+## Licencia
+
+El código del repositorio se distribuye bajo la [GNU Affero General Public License v3.0 o posterior](LICENSE). Si alguien modifica el backend o el sitio y los ofrece como servicio en red, debe publicar el código fuente de esa versión a quienes lo usen.
+
+Quedan fuera de esa licencia:
+
+- Las fotos de rocas, de James St. John vía Wikimedia Commons, con licencia [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). El detalle por imagen está en [`CREDITS.md`](backend/src/database/seed_data/images/CREDITS.md).
+- Los componentes de [React Bits](https://github.com/DavidHDev/react-bits) en `web/src/components/reactbits/`, con licencia MIT + Commons Clause de David Haz, y los de [Skiper UI](https://skiper-ui.com) en `web/src/components/ui/skiper-ui/`, que conservan la licencia de su autor.
+
 ## Autor
 
-Gabriel Piñones. Licencia GNU AGPL v3.0 o posterior.
+Gabriel Piñones.
