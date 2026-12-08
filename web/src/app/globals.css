@@ -1,0 +1,182 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+ * Dos superficies con la misma escala:
+ * - .theme-vitrine: sitio público, la sala de minerales de frontend/DESIGN.md.
+ * - .theme-archive: panel de administración, claro y sobrio, para que nadie
+ *   confunda la vitrina con la trastienda.
+ */
+
+@theme {
+  --color-wall: #111b1c;
+  --color-vitrine: #192626;
+  --color-vitrine-raised: #223131;
+  --color-line: #2e403f;
+  --color-control-border: #7e9994;
+  --color-paper: #efe8dc;
+  --color-paper-muted: #a9b7b2;
+  --color-amber: #e9a93e;
+  --color-on-amber: #1a1206;
+  --color-success: #8bd3a0;
+  --color-danger: #ff9a8f;
+  --color-info: #a8cbef;
+}
+
+@theme inline {
+  --color-igneous: var(--igneous);
+  --color-sedimentary: var(--sedimentary);
+  --color-metamorphic: var(--metamorphic);
+  --font-sans: var(--font-plex-sans);
+  --font-serif: var(--font-fraunces);
+  --font-mono: var(--font-plex-mono);
+  --font-heading: var(--font-display);
+
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --radius: 0.75rem;
+  --font-display: var(--font-fraunces);
+}
+
+/* Tooltips y diálogos de Radix se montan en <body>, fuera del tema: heredan los tokens desde ahí. */
+.theme-vitrine,
+body:has(.theme-vitrine) {
+  color-scheme: dark;
+  --font-display: var(--font-fraunces);
+  --background: #111b1c;
+  --foreground: #efe8dc;
+  --card: #192626;
+  --card-foreground: #efe8dc;
+  --popover: #223131;
+  --popover-foreground: #efe8dc;
+  --primary: #e9a93e;
+  --primary-foreground: #1a1206;
+  --secondary: #223131;
+  --secondary-foreground: #efe8dc;
+  --muted: #192626;
+  --muted-foreground: #a9b7b2;
+  --accent: #223131;
+  --accent-foreground: #efe8dc;
+  --destructive: #ff9a8f;
+  --border: #2e403f;
+  --input: #7e9994;
+  --ring: #e9a93e;
+  --igneous: #e8875f;
+  --sedimentary: #e9c46a;
+  --metamorphic: #8fbcd9;
+}
+
+.theme-archive,
+body:has(.theme-archive) {
+  color-scheme: light;
+  --font-display: var(--font-plex-sans);
+  --background: #f2f3ef;
+  --foreground: #18211f;
+  --card: #ffffff;
+  --card-foreground: #18211f;
+  --popover: #ffffff;
+  --popover-foreground: #18211f;
+  --primary: #1f4a43;
+  --primary-foreground: #f7f7f2;
+  --secondary: #e4e8e2;
+  --secondary-foreground: #18211f;
+  --muted: #e4e8e2;
+  --muted-foreground: #4f5b57;
+  --accent: #e4e8e2;
+  --accent-foreground: #18211f;
+  --destructive: #b3261e;
+  --border: #d5dad3;
+  --input: #84918c;
+  --ring: #1f4a43;
+  --igneous: #b5482a;
+  --sedimentary: #8f6a1e;
+  --metamorphic: #35698a;
+  --chart-1: var(--igneous);
+  --chart-2: var(--sedimentary);
+  --chart-3: var(--metamorphic);
+  --chart-4: #1f4a43;
+  --chart-5: #6b7a75;
+  --sidebar: #1b2624;
+  --sidebar-foreground: #e7ece8;
+  --sidebar-primary: #e9a93e;
+  --sidebar-primary-foreground: #1a1206;
+  --sidebar-accent: #26332f;
+  --sidebar-accent-foreground: #f7f7f2;
+  --sidebar-border: #2c3a36;
+  --sidebar-ring: #e9a93e;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+}
+
+/* biome-ignore-start lint/complexity/noImportantStyles: reducir movimiento debe ganarle a cualquier animación de componente */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* biome-ignore-end lint/complexity/noImportantStyles: fin del bloque */
+
+/* SplitText oculta el texto hasta animarlo; sin JavaScript el título debe verse igual. */
+@media (scripting: none) {
+  .split-parent {
+    /* biome-ignore lint/complexity/noImportantStyles: le gana al estilo en línea que pone el componente */
+    visibility: visible !important;
+  }
+}
