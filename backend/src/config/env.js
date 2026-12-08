@@ -7,25 +7,28 @@ const NODE_ENV = process.env.NODE_ENV || 'development';
 const isTest = NODE_ENV === 'test';
 const isProduction = NODE_ENV === 'production';
 const isDevelopment = NODE_ENV === 'development';
+// Only local development and the test suite may run with generated or example secrets;
+// any other environment (staging included) gets the production rules.
+const requiresRealSecrets = !isDevelopment && !isTest;
 
 const MIN_PRODUCTION_SECRET_LENGTH = 32;
 
 /**
- * The signing secret is never hard-coded: outside production a missing value is
+ * The signing secret is never hard-coded: in development and tests a missing value is
  * replaced by a random, process-local secret (tokens simply stop being valid after
- * a restart), while production refuses to boot without a strong, non-example one.
+ * a restart); every other environment refuses to boot without a strong, non-example one.
  */
 const resolveJwtSecret = () => {
   const configured = process.env.JWT_SECRET;
 
-  if (isProduction) {
+  if (requiresRealSecrets) {
     if (!configured || configured.length < MIN_PRODUCTION_SECRET_LENGTH) {
       throw new Error(
-        `JWT_SECRET must be defined with at least ${MIN_PRODUCTION_SECRET_LENGTH} characters when NODE_ENV=production`
+        `JWT_SECRET must be defined with at least ${MIN_PRODUCTION_SECRET_LENGTH} characters when NODE_ENV=${NODE_ENV}`
       );
     }
     if (configured === EXAMPLE_JWT_SECRET) {
-      throw new Error('JWT_SECRET still has the example value from .env.example; define a real secret when NODE_ENV=production');
+      throw new Error(`JWT_SECRET still has the example value from .env.example; define a real secret when NODE_ENV=${NODE_ENV}`);
     }
     return configured;
   }
@@ -73,9 +76,12 @@ const resolveTrustProxy = (value) => {
   return /^\d+$/.test(configured) ? Number(configured) : configured;
 };
 
-if (isProduction && process.env.ADMIN_PASSWORD === EXAMPLE_ADMIN_PASSWORD) {
-  throw new Error('ADMIN_PASSWORD still has the example value from .env.example; define a real password when NODE_ENV=production');
+if (requiresRealSecrets && process.env.ADMIN_PASSWORD === EXAMPLE_ADMIN_PASSWORD) {
+  throw new Error(`ADMIN_PASSWORD still has the example value from .env.example; define a real password when NODE_ENV=${NODE_ENV}`);
 }
+
+/** Browser origins allowed to call the API (comma-separated); native apps send no Origin header. */
+const parseOrigins = (value) => (value || '').split(',').map((origin) => origin.trim().replace(/\/+$/, '')).filter(Boolean);
 
 const env = {
   PORT: parseInt(process.env.PORT, 10) || 8080,
@@ -93,6 +99,8 @@ const env = {
   DUPLICATE_MAX_ATTEMPTS: positiveInteger(process.env.DUPLICATE_MAX_ATTEMPTS, 10),
   DUPLICATE_LOCK_MINUTES: positiveInteger(process.env.DUPLICATE_LOCK_MINUTES, 15),
   TRUST_PROXY: resolveTrustProxy(process.env.TRUST_PROXY),
+  CORS_ORIGINS: parseOrigins(process.env.CORS_ORIGINS),
+  requiresRealSecrets,
   EVENT_MAX_PER_WINDOW: positiveInteger(process.env.EVENT_MAX_PER_WINDOW, 60),
   EVENT_WINDOW_MINUTES: positiveInteger(process.env.EVENT_WINDOW_MINUTES, 1),
   ADMIN_EMAIL: (process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
