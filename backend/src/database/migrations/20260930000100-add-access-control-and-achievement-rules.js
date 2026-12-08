@@ -33,24 +33,24 @@ const FOREIGN_KEY_INDEXES = [
   ['feedback', 'user_id']
 ];
 
-const addColumnIfMissing = async (queryInterface, table, column, definition) => {
-  const columns = await queryInterface.describeTable(table);
+const addColumnIfMissing = async (queryInterface, table, column, definition, transaction) => {
+  const columns = await queryInterface.describeTable(table, { transaction });
   if (!columns[column]) {
-    await queryInterface.addColumn(table, column, definition);
+    await queryInterface.addColumn(table, column, definition, { transaction });
   }
 };
 
 // Sequelize's removeColumn rebuilds the table on SQLite and drops foreign key actions
 // and composite indexes while doing so. SQLite can drop a plain column directly.
-const removeColumnIfPresent = async (queryInterface, table, column) => {
-  const columns = await queryInterface.describeTable(table);
+const removeColumnIfPresent = async (queryInterface, table, column, transaction) => {
+  const columns = await queryInterface.describeTable(table, { transaction });
   if (columns[column]) {
-    await queryInterface.sequelize.query(`ALTER TABLE \`${table}\` DROP COLUMN \`${column}\``);
+    await queryInterface.sequelize.query(`ALTER TABLE \`${table}\` DROP COLUMN \`${column}\``, { transaction });
   }
 };
 
-const findIndexOn = async (queryInterface, table, field, { unique = false } = {}) => {
-  const indexes = await queryInterface.showIndex(table);
+const findIndexOn = async (queryInterface, table, field, { unique = false, transaction } = {}) => {
+  const indexes = await queryInterface.showIndex(table, { transaction });
   return indexes.find((index) => {
     const columns = (index.fields || []).map((f) => f.attribute);
     return columns.length === 1 && columns[0] === field && Boolean(index.unique) === unique;
@@ -59,88 +59,93 @@ const findIndexOn = async (queryInterface, table, field, { unique = false } = {}
 
 module.exports = {
   async up(queryInterface, Sequelize) {
-    const sql = (statement) => queryInterface.sequelize.query(statement);
+    await queryInterface.sequelize.transaction(async (transaction) => {
+      const sql = (statement) => queryInterface.sequelize.query(statement, { transaction });
 
-    // --- user -----------------------------------------------------------------
-    await addColumnIfMissing(queryInterface, 'user', 'status', {
-      type: Sequelize.STRING, allowNull: false, defaultValue: 'active'
-    });
-    await addColumnIfMissing(queryInterface, 'user', 'token_version', {
-      type: Sequelize.INTEGER, allowNull: false, defaultValue: 1
-    });
-    // `role` and `role_id` describe the same fact; accounts created before both were
-    // kept in sync only have the text.
-    await sql('UPDATE `user` SET role_id = (SELECT id FROM role WHERE role.name = `user`.role) WHERE role_id IS NULL');
-    // E-mails are matched in lower case from now on. An address that only differs from
-    // another one by its capitals is left as it is: lowering both would collide.
-    await sql(`UPDATE \`user\` SET email = lower(email)
-      WHERE email IS NOT NULL AND email <> lower(email)
-        AND lower(email) NOT IN (
-          SELECT lower(email) FROM \`user\` WHERE email IS NOT NULL GROUP BY lower(email) HAVING COUNT(*) > 1
+      // --- user -----------------------------------------------------------------
+      await addColumnIfMissing(queryInterface, 'user', 'status', {
+        type: Sequelize.STRING, allowNull: false, defaultValue: 'active'
+      }, transaction);
+      await addColumnIfMissing(queryInterface, 'user', 'token_version', {
+        type: Sequelize.INTEGER, allowNull: false, defaultValue: 1
+      }, transaction);
+      // `role` and `role_id` describe the same fact; accounts created before both were
+      // kept in sync only have the text.
+      await sql('UPDATE `user` SET role_id = (SELECT id FROM role WHERE role.name = `user`.role) WHERE role_id IS NULL');
+      // E-mails are matched in lower case from now on. An address that only differs from
+      // another one by its capitals is left as it is: lowering both would collide.
+      await sql(`UPDATE \`user\` SET email = lower(email)
+        WHERE email IS NOT NULL AND email <> lower(email)
+          AND lower(email) NOT IN (
+            SELECT lower(email) FROM \`user\` WHERE email IS NOT NULL GROUP BY lower(email) HAVING COUNT(*) > 1
+          )`);
+
+      // --- collection -----------------------------------------------------------
+      await addColumnIfMissing(queryInterface, 'collection_item', 'occurrences_count', {
+        type: Sequelize.INTEGER, allowNull: false, defaultValue: 1
+      }, transaction);
+
+      // --- specimen -------------------------------------------------------------
+      // `category_id` is the source of truth; older rows only had the category name.
+      await sql('UPDATE specimen SET category_id = (SELECT id FROM category WHERE category.name = specimen.category) WHERE category_id IS NULL');
+      // The name kept on each rock must follow its category (older rows could disagree).
+      await sql(`UPDATE specimen SET category = (SELECT name FROM category WHERE category.id = specimen.category_id)
+        WHERE category_id IS NOT NULL
+          AND category <> (SELECT name FROM category WHERE category.id = specimen.category_id)`);
+
+      // --- achievement ----------------------------------------------------------
+      await addColumnIfMissing(queryInterface, 'achievement', 'condition_type', {
+        type: Sequelize.STRING, allowNull: false, defaultValue: 'TOTAL_SCANS'
+      }, transaction);
+      await addColumnIfMissing(queryInterface, 'achievement', 'condition_value', {
+        type: Sequelize.STRING, allowNull: true
+      }, transaction);
+      // Rules for the achievements that used to be hard-coded in the controllers.
+      await sql("UPDATE achievement SET condition_type = 'FIRST_SCAN' WHERE code = 'FIRST_SCAN'");
+      await sql("UPDATE achievement SET condition_type = 'UNIQUE_SPECIMENS' WHERE code = 'NOVICE_COLLECTOR'");
+      await sql("UPDATE achievement SET condition_type = 'CATEGORY_SPECIMENS', condition_value = (SELECT CAST(id AS TEXT) FROM category WHERE name = 'mineral') WHERE code = 'MINERAL_EXPERT'");
+      await sql("UPDATE achievement SET condition_type = 'REFINEMENTS' WHERE code = 'REFINEMENT_MASTER'");
+      await sql(`UPDATE achievement SET condition_type = 'QUIZ_SCORE', condition_value = '${QUIZ_PASSING_SCORE}' WHERE code = 'QUIZ_CHAMPION'`);
+
+      // --- feedback -------------------------------------------------------------
+      if (!(await findIndexOn(queryInterface, 'feedback', 'analysis_id', { unique: true, transaction }))) {
+        // Keep only the most recent evaluation of each recognition before enforcing it.
+        await sql(`DELETE FROM feedback WHERE id NOT IN (
+          SELECT id FROM (
+            SELECT id, ROW_NUMBER() OVER (PARTITION BY analysis_id ORDER BY created_at DESC, id DESC) AS position
+            FROM feedback
+          ) WHERE position = 1
         )`);
-
-    // --- collection -----------------------------------------------------------
-    await addColumnIfMissing(queryInterface, 'collection_item', 'occurrences_count', {
-      type: Sequelize.INTEGER, allowNull: false, defaultValue: 1
-    });
-
-    // --- specimen -------------------------------------------------------------
-    // `category_id` is the source of truth; older rows only had the category name.
-    await sql('UPDATE specimen SET category_id = (SELECT id FROM category WHERE category.name = specimen.category) WHERE category_id IS NULL');
-    // The name kept on each rock must follow its category (older rows could disagree).
-    await sql(`UPDATE specimen SET category = (SELECT name FROM category WHERE category.id = specimen.category_id)
-      WHERE category_id IS NOT NULL
-        AND category <> (SELECT name FROM category WHERE category.id = specimen.category_id)`);
-
-    // --- achievement ----------------------------------------------------------
-    await addColumnIfMissing(queryInterface, 'achievement', 'condition_type', {
-      type: Sequelize.STRING, allowNull: false, defaultValue: 'TOTAL_SCANS'
-    });
-    await addColumnIfMissing(queryInterface, 'achievement', 'condition_value', {
-      type: Sequelize.STRING, allowNull: true
-    });
-    // Rules for the achievements that used to be hard-coded in the controllers.
-    await sql("UPDATE achievement SET condition_type = 'FIRST_SCAN' WHERE code = 'FIRST_SCAN'");
-    await sql("UPDATE achievement SET condition_type = 'UNIQUE_SPECIMENS' WHERE code = 'NOVICE_COLLECTOR'");
-    await sql("UPDATE achievement SET condition_type = 'CATEGORY_SPECIMENS', condition_value = (SELECT CAST(id AS TEXT) FROM category WHERE name = 'mineral') WHERE code = 'MINERAL_EXPERT'");
-    await sql("UPDATE achievement SET condition_type = 'REFINEMENTS' WHERE code = 'REFINEMENT_MASTER'");
-    await sql(`UPDATE achievement SET condition_type = 'QUIZ_SCORE', condition_value = '${QUIZ_PASSING_SCORE}' WHERE code = 'QUIZ_CHAMPION'`);
-
-    // --- feedback -------------------------------------------------------------
-    if (!(await findIndexOn(queryInterface, 'feedback', 'analysis_id', { unique: true }))) {
-      // Keep only the most recent evaluation of each recognition before enforcing it.
-      await sql(`DELETE FROM feedback WHERE id NOT IN (
-        SELECT id FROM (
-          SELECT id, ROW_NUMBER() OVER (PARTITION BY analysis_id ORDER BY created_at DESC, id DESC) AS position
-          FROM feedback
-        ) WHERE position = 1
-      )`);
-      await queryInterface.addIndex('feedback', ['analysis_id'], {
-        unique: true,
-        name: 'feedback_analysis_id'
-      });
-    }
-
-    // --- indexes ----------------------------------------------------------------
-    for (const [table, column] of FOREIGN_KEY_INDEXES) {
-      if (!(await findIndexOn(queryInterface, table, column))) {
-        await queryInterface.addIndex(table, [column], { name: `${table}_${column}` });
+        await queryInterface.addIndex('feedback', ['analysis_id'], {
+          unique: true,
+          name: 'feedback_analysis_id',
+          transaction
+        });
       }
-    }
+
+      // --- indexes ----------------------------------------------------------------
+      for (const [table, column] of FOREIGN_KEY_INDEXES) {
+        if (!(await findIndexOn(queryInterface, table, column, { transaction }))) {
+          await queryInterface.addIndex(table, [column], { name: `${table}_${column}`, transaction });
+        }
+      }
+    });
   },
 
   async down(queryInterface) {
-    const dropIndex = (name) => queryInterface.sequelize.query(`DROP INDEX IF EXISTS \`${name}\``);
+    await queryInterface.sequelize.transaction(async (transaction) => {
+      const dropIndex = (name) => queryInterface.sequelize.query(`DROP INDEX IF EXISTS \`${name}\``, { transaction });
 
-    for (const [table, column] of FOREIGN_KEY_INDEXES) {
-      await dropIndex(`${table}_${column}`);
-    }
-    await dropIndex('feedback_analysis_id');
+      for (const [table, column] of FOREIGN_KEY_INDEXES) {
+        await dropIndex(`${table}_${column}`);
+      }
+      await dropIndex('feedback_analysis_id');
 
-    await removeColumnIfPresent(queryInterface, 'achievement', 'condition_value');
-    await removeColumnIfPresent(queryInterface, 'achievement', 'condition_type');
-    await removeColumnIfPresent(queryInterface, 'collection_item', 'occurrences_count');
-    await removeColumnIfPresent(queryInterface, 'user', 'token_version');
-    await removeColumnIfPresent(queryInterface, 'user', 'status');
+      await removeColumnIfPresent(queryInterface, 'achievement', 'condition_value', transaction);
+      await removeColumnIfPresent(queryInterface, 'achievement', 'condition_type', transaction);
+      await removeColumnIfPresent(queryInterface, 'collection_item', 'occurrences_count', transaction);
+      await removeColumnIfPresent(queryInterface, 'user', 'token_version', transaction);
+      await removeColumnIfPresent(queryInterface, 'user', 'status', transaction);
+    });
   }
 };

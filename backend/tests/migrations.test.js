@@ -65,7 +65,8 @@ describe('Migrations', () => {
     const fromModels = await describeSchema(modelsDb);
     await db.close();
 
-    expect(Object.keys(migrated)).toEqual(Object.keys(fromModels));
+    // The notification table is kept in migrations for existing databases after its model was removed.
+    expect(Object.keys(migrated)).toEqual([...Object.keys(fromModels), 'notification'].sort());
     for (const table of Object.keys(fromModels)) {
       expect({ table, ...migrated[table] }).toEqual({ table, ...fromModels[table] });
     }
