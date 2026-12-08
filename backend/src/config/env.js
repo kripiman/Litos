@@ -93,6 +93,8 @@ const env = {
   DUPLICATE_MAX_ATTEMPTS: positiveInteger(process.env.DUPLICATE_MAX_ATTEMPTS, 10),
   DUPLICATE_LOCK_MINUTES: positiveInteger(process.env.DUPLICATE_LOCK_MINUTES, 15),
   TRUST_PROXY: resolveTrustProxy(process.env.TRUST_PROXY),
+  EVENT_MAX_PER_WINDOW: positiveInteger(process.env.EVENT_MAX_PER_WINDOW, 60),
+  EVENT_WINDOW_MINUTES: positiveInteger(process.env.EVENT_WINDOW_MINUTES, 1),
   ADMIN_EMAIL: (process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
   ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || '',
   ADMIN_NAME: process.env.ADMIN_NAME || 'Administrator',
