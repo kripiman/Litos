@@ -1,0 +1,52 @@
+# Levanta la API y el sitio web con las mismas imágenes que usa CI:
+#   cp backend/.env.example backend/.env   (y completar los valores)
+#   docker compose up --build              (o podman-compose up --build)
+# La base SQLite y las fotos viven en volúmenes nombrados: sobreviven a recrear los
+# contenedores y solo se borran con `docker compose down -v`.
+
+services:
+  api:
+    build: ./backend
+    image: litos-api:local
+    env_file: backend/.env
+    environment:
+      # Valores fijos del contenedor, sin importar lo que diga el .env. En producción el backend
+      # no arranca con los secretos de ejemplo y exige CORS_ORIGINS.
+      NODE_ENV: production
+      PORT: "8080"
+      DATABASE_STORAGE: data/rock.sqlite
+      UPLOAD_DIR: uploads/analyses
+      SPECIMEN_UPLOAD_DIR: uploads/specimens
+    volumes:
+      - litos-db:/app/data
+      - litos-uploads:/app/uploads
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health > /dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    restart: unless-stopped
+
+  # El sitio no llama a la API (el catálogo del panel vive en el navegador), por eso no depende de ella.
+  web:
+    build:
+      context: ./web
+      args:
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
+    image: litos-web:local
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ > /dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    restart: unless-stopped
+
+volumes:
+  litos-db:
+  litos-uploads:
