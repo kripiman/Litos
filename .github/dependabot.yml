@@ -1,9 +1,13 @@
 version: 2
 updates:
+  # Las versiones mayores rompen la compilación o las pruebas: se suben a mano.
   - package-ecosystem: npm
     directories: [/backend, /web]
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: '*'
+        update-types: [version-update:semver-major]
     groups:
       menores:
         update-types: [minor, patch]
