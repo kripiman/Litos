@@ -1,23 +1,114 @@
-# ProjectDSM: reconocimiento de rocas y minerales
+<p align="center">
+  <img src="web/public/og/litos.png" alt="Litos: fotografía una roca y Litos te dice cuál es" width="100%">
+</p>
 
-[![CI](https://github.com/kripiman/ProjectDSM_2026_2/actions/workflows/ci.yml/badge.svg)](https://github.com/kripiman/ProjectDSM_2026_2/actions/workflows/ci.yml)
-![Versión](https://img.shields.io/badge/versi%C3%B3n-1.0.0-2f6f4f)
-[![Licencia: AGPL v3](https://img.shields.io/badge/licencia-AGPL--3.0--or--later-a42e2b)](LICENSE)
-![Node.js 22](https://img.shields.io/badge/Node.js-22-5fa04e?logo=nodedotjs&logoColor=white)
-![Express 5](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
-![SQLite](https://img.shields.io/badge/SQLite-3-003b57?logo=sqlite&logoColor=white)
-![Expo SDK 58](https://img.shields.io/badge/Expo-SDK%2058-000020?logo=expo&logoColor=white)
-![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)
-![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-compose-2496ed?logo=docker&logoColor=white)
+<h1 align="center">Litos</h1>
 
-Sistema para reconocer rocas y minerales desde el teléfono. El repositorio tiene tres partes:
+<p align="center">
+  Reconocimiento de rocas y minerales desde el teléfono: app móvil, API y sitio web.<br>
+  ProjectDSM 2026-2 · Desarrollo de Soluciones Móviles · UCN
+</p>
 
-| Carpeta | Qué es | Documentación |
-|---|---|---|
-| [`backend/`](backend/) | API REST en Node.js, Express y SQLite: usuarios y roles, catálogo, reconocimiento de imágenes (API GeoDex con respaldo local), colección, logros, retroalimentación y administración. | [`backend/README.md`](backend/README.md) |
-| [`frontend/`](frontend/) | **Litos**, la aplicación móvil en React Native con Expo y TypeScript. La usan invitados, usuarios registrados y administradores. | [`frontend/README.md`](frontend/README.md) |
-| [`web/`](web/) | Sitio público de Litos (landing, privacidad, términos, eliminación de cuenta y soporte) y panel de administración del catálogo de rocas con dashboard, en Next.js. Funciona solo, sin el backend. | [`web/README.md`](web/README.md) |
+<p align="center">
+  <a href="https://github.com/kripiman/ProjectDSM_2026_2/actions/workflows/ci.yml"><img src="https://github.com/kripiman/ProjectDSM_2026_2/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/versi%C3%B3n-1.0.0-e9a93e" alt="Versión 1.0.0">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-AGPL--3.0--or--later-a42e2b" alt="Licencia AGPL-3.0-or-later"></a>
+  <br>
+  <img src="https://img.shields.io/badge/Node.js-22-5fa04e?logo=nodedotjs&logoColor=white" alt="Node.js 22">
+  <img src="https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white" alt="Express 5">
+  <img src="https://img.shields.io/badge/SQLite-3-003b57?logo=sqlite&logoColor=white" alt="SQLite 3">
+  <img src="https://img.shields.io/badge/Expo-SDK%2058-000020?logo=expo&logoColor=white" alt="Expo SDK 58">
+  <img src="https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white" alt="Next.js 16">
+  <img src="https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white" alt="TypeScript strict">
+  <img src="https://img.shields.io/badge/Docker-compose-2496ed?logo=docker&logoColor=white" alt="Docker compose">
+</p>
+
+<p align="center">
+  <a href="#cómo-funciona">Cómo funciona</a> ·
+  <a href="#capturas">Capturas</a> ·
+  <a href="#documentación">Documentación</a> ·
+  <a href="#puesta-en-marcha">Puesta en marcha</a> ·
+  <a href="#contenedores">Contenedores</a> ·
+  <a href="#integración-continua">CI</a> ·
+  <a href="#licencia">Licencia</a>
+</p>
+
+---
+
+## Cómo funciona
+
+Le tomas una foto a una roca con la app, el backend la reconoce y la app muestra su ficha como una pieza de museo: nombre científico, categoría, rareza, descripción y características como la dureza y el brillo. Cada hallazgo entra a tu colección, suma progreso y desbloquea logros. Se puede probar sin cuenta (10 reconocimientos por sesión) y llevarse ese avance al registrarse.
+
+```mermaid
+flowchart LR
+  app["App Litos<br>Expo · React Native"] -->|"REST con JWT"| api["API<br>Express · Sequelize"]
+  api --> db[("SQLite")]
+  api --> fotos[("Fotos subidas")]
+  api -->|"reconoce la foto"| geodex["API GeoDex"]
+  api -.->|"si GeoDex no responde"| local["Clasificador<br>heurístico local"]
+  web["Sitio y panel<br>Next.js"] --> ls[("localStorage<br>catálogo del panel")]
+
+  classDef litos fill:#111b1c,stroke:#e9a93e,color:#efe8dc
+  classDef dato fill:#192626,stroke:#7e9994,color:#efe8dc
+  class app,api,web,geodex,local litos
+  class db,fotos,ls dato
+```
+
+El sitio web funciona por su cuenta: presenta la app, publica sus documentos legales y trae un panel que administra un catálogo de 33 rocas guardado en el navegador.
+
+## Capturas
+
+<p align="center">
+  <img src="frontend/docs/screenshots/02-catalogo.png" alt="Catálogo de rocas con filtros" width="22%">
+  <img src="frontend/docs/screenshots/03-ficha-roca.png" alt="Ficha de una roca" width="22%">
+  <img src="frontend/docs/screenshots/05-resultado.png" alt="Resultado de un reconocimiento" width="22%">
+  <img src="frontend/docs/screenshots/10-logros.png" alt="Logros desbloqueados" width="22%">
+</p>
+<p align="center"><sub>App móvil: catálogo, ficha de la roca, resultado de un reconocimiento y logros.</sub></p>
+
+<p align="center">
+  <img src=".github/readme/web-landing.webp" alt="Landing del sitio de Litos" width="49%">
+  <img src=".github/readme/web-dashboard.webp" alt="Dashboard del panel de administración" width="49%">
+</p>
+<p align="center"><sub>Sitio web: landing y dashboard del panel de administración.</sub></p>
+
+## Documentación
+
+Cada parte tiene su propio README con la instalación, la estructura y las pruebas.
+
+### API · [`backend/`](backend/)
+
+API REST en Node.js, Express y SQLite: usuarios y roles, catálogo, reconocimiento de imágenes, colección, logros, retroalimentación y administración.
+
+[README del backend](backend/README.md) ·
+[Endpoints](backend/README.md#documentación-de-la-api) ·
+[Variables de entorno](backend/README.md#variables-de-entorno) ·
+[Base de datos y seeders](backend/README.md#base-de-datos) ·
+[Reglas de negocio](backend/README.md#reglas-de-negocio) ·
+[Reconocimiento con GeoDex](backend/README.md#reconocimiento-con-geodex) ·
+[Pruebas](backend/README.md#pruebas)
+
+### App móvil · [`frontend/`](frontend/)
+
+Litos en React Native con Expo y TypeScript, para invitados, usuarios registrados y administradores.
+
+[README de la app](frontend/README.md) ·
+[Instalación](frontend/README.md#instalación-y-ejecución) ·
+[Roles de prueba](frontend/README.md#credenciales-y-roles-de-prueba) ·
+[Flujos de navegación](frontend/README.md#flujos-de-navegación) ·
+[Accesibilidad](frontend/README.md#decisiones-de-uxui-y-accesibilidad) ·
+[Capturas](frontend/README.md#capturas) ·
+[Dirección visual](frontend/DESIGN.md)
+
+### Sitio web · [`web/`](web/)
+
+Sitio público (landing, privacidad, términos, eliminación de cuenta y soporte) y panel de administración del catálogo con dashboard, en Next.js.
+
+[README del sitio](web/README.md) ·
+[Rutas y funciones](web/README.md#funcionalidades) ·
+[Componentes de interfaz](web/README.md#componentes-de-interfaz) ·
+[Despliegue en Vercel](web/README.md#despliegue-en-vercel) ·
+[Evidencia de pruebas](web/docs/evidence/README.md)
 
 ## Puesta en marcha
 
@@ -85,8 +176,8 @@ Para volver a una versión anterior se despliega la imagen con la etiqueta de es
 
 Lo siguiente se configura en GitHub y no desde el repositorio:
 
-- Protección de `main`: cambios solo por pull request, con los jobs del flujo como checks obligatorios y una aprobación. En un repositorio privado de una cuenta gratuita GitHub no la aplica; hace falta que el repositorio sea público o tener GitHub Pro.
-- Entorno `production` con aprobación manual antes de desplegar: tiene la misma restricción, y hoy no hay un servidor para la API.
+- Protección de `main` (Settings → Rules): cambios solo por pull request, con una aprobación y los jobs del flujo como checks obligatorios.
+- Entorno `production` con aprobación manual antes de desplegar, cuando exista un servidor para la API.
 - Sitio web: Vercel, con Root Directory `web`, despliega una vista previa por pull request y producción con cada push a `main`. La variable de repositorio `NEXT_PUBLIC_SITE_URL` fija la URL pública dentro de la imagen del sitio.
 
 ## Credenciales
