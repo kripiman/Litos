@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/kripiman/ProjectDSM_2026_2/actions/workflows/ci.yml"><img src="https://github.com/kripiman/ProjectDSM_2026_2/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/kripiman/Litos/actions/workflows/ci.yml"><img src="https://github.com/kripiman/Litos/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/versi%C3%B3n-1.0.0-e9a93e" alt="Versión 1.0.0">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-AGPL--3.0--or--later-a42e2b" alt="Licencia AGPL-3.0-or-later"></a>
   <br>

@@ -59,8 +59,8 @@ No es necesario instalar SQLite por separado: el controlador `sqlite3` incluye e
 
 1. **Clonar el repositorio**:
    ```bash
-   git clone <URL_DEL_REPOSITORIO>
-   cd ProjectDSM_2026_2/backend
+   git clone https://github.com/kripiman/Litos.git
+   cd Litos/backend
    ```
    El backend vive en la carpeta `backend/` del repositorio; la aplicación móvil está en `frontend/`. Todos los comandos de esta guía se ejecutan dentro de `backend/`.
 
